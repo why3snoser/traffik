@@ -163,7 +163,7 @@ export function TransactionList({
                           key={row.entry.id}
                           layoutId={`tx-${row.entry.id}`}
                           onClick={() => setSelectedId(row.entry.id)}
-                          className="flex w-full items-center justify-between gap-3 rounded-2xl p-2.5 sm:p-2 text-left transition-colors hover:bg-white/[0.05] active:bg-white/[0.07]"
+                          className="design-list-row flex w-full items-center justify-between gap-3 p-2.5 sm:p-2 text-left hover:bg-white/[0.05] active:bg-white/[0.07]"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <TxAvatar row={row} size="sm" layoutId={`tx-icon-${row.entry.id}`} />

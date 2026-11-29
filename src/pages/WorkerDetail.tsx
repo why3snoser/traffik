@@ -91,7 +91,7 @@ export default function WorkerDetail() {
         <div className="flex items-center gap-4 mb-5">
           <div className="w-16 h-16 flex-shrink-0 rounded-2xl bg-card border border-border flex items-center justify-center text-3xl">{worker.emoji}</div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold text-text break-words tracking-tight">{worker.name}</h1>
+            <h1 className="design-heading text-2xl font-bold text-text break-words tracking-tight">{worker.name}</h1>
             <p className="text-text-muted text-sm">{t('worker_anketas')(myAnketas.length)}</p>
           </div>
         </div>

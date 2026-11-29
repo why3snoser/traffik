@@ -62,16 +62,16 @@ export default function Finance() {
   const asOf = new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
-    <div className="px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full max-w-6xl mx-auto">
+    <div className="design-wide px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full mx-auto">
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-5">
         {/* ── Header — portfolio gain ─────────────────────────────────── */}
-        <motion.div variants={itemVariants} className="glass-light rounded-[20px] p-5 sm:p-6 relative overflow-hidden">
-          <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(192,159,230,0.14) 0%, transparent 65%)' }} />
+        <motion.div variants={itemVariants} className="design-finance-summary glass-light p-5 sm:p-8 relative overflow-hidden">
+          <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(245,239,226,0.14) 0%, transparent 65%)' }} />
 
           <div className="relative flex flex-col sm:flex-row justify-between items-start sm:items-center">
             <div>
               <p className="text-xs uppercase tracking-widest text-text-muted mb-1">{t('fin_total_income')}</p>
-              <h2 className="text-[2rem] sm:text-4xl font-bold tracking-tight text-white num-pop tabular-nums">
+              <h2 className="design-balance font-bold tracking-tight text-white num-pop tabular-nums">
                 {fmtUsd(stats.total)}
               </h2>
               <div className={`mt-1.5 flex items-center gap-1.5 text-sm font-medium ${isPositive ? 'text-success' : 'text-danger'}`}>
@@ -149,7 +149,7 @@ export default function Finance() {
                             className="h-full rounded-full"
                             style={{
                               width: `${Math.max(6, (usd / maxWorkerUsd) * 100)}%`,
-                              background: 'linear-gradient(90deg, rgba(192,159,230,0.85), rgba(220,194,242,0.45))',
+                              background: 'linear-gradient(90deg, rgba(245,239,226,0.85), rgba(245,239,226,0.45))',
                             }}
                           />
                         </div>

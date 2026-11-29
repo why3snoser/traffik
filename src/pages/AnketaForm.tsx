@@ -63,7 +63,7 @@ export default function AnketaForm() {
           <button onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-white/15">
             <ArrowLeft size={18} />
           </button>
-          <h1 className="text-xl font-bold text-text flex-1 tracking-tight">
+          <h1 className="design-heading text-xl font-bold text-text flex-1 tracking-tight">
             {existing ? t('form_edit_profile') : t('form_new_profile')}
           </h1>
         </div>
@@ -113,7 +113,7 @@ export default function AnketaForm() {
                   if (newCities.length) { setCities([...cities.filter(c => c.city), ...newCities]); setCityBulk(''); setShowCityBulk(false) }
                 }}
                 className="absolute right-3 bottom-3 w-9 h-9 rounded-xl btn-gradient flex items-center justify-center">
-                <Plus size={16} style={{ color: '#241533' }} />
+                <Plus size={16} style={{ color: '#121210' }} />
               </button>
             </div>
           ) : (
@@ -154,7 +154,7 @@ export default function AnketaForm() {
                 setDateInput('')
               }}
               className="absolute right-3 bottom-3 w-9 h-9 rounded-xl btn-gradient flex items-center justify-center flex-shrink-0">
-              <Plus size={16} style={{ color: '#241533' }} />
+              <Plus size={16} style={{ color: '#121210' }} />
             </button>
           </div>
           {birthDates.length > 0 && (

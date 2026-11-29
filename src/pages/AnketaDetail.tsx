@@ -159,7 +159,7 @@ export default function AnketaDetail() {
           <div>
             <div className="flex items-center gap-1">
               <button onClick={() => copy(anketa.name, 'name')} className="text-left">
-                <h2 className="text-xl font-bold text-text">
+                <h2 className="design-heading text-xl font-bold text-text break-words">
                   {anketa.name}
                   {copied === 'name' && <span className="text-xs text-success ml-1">✓</span>}
                 </h2>
@@ -168,7 +168,7 @@ export default function AnketaDetail() {
                 <>
                   <span className="text-text-muted text-xl">,</span>
                   <button onClick={() => copy(String(anketa.age), 'age')}>
-                    <h2 className="text-xl font-bold text-text">
+                    <h2 className="design-heading text-xl font-bold text-text break-words">
                       {anketa.age}
                       {copied === 'age' && <span className="text-xs text-success ml-1">✓</span>}
                     </h2>
@@ -279,7 +279,7 @@ export default function AnketaDetail() {
                             <button
                               onClick={() => handleManualVk(city.id)}
                               disabled={manualVkText.trim().split('\n').filter(Boolean).length < 2}
-                              className="flex-1 bg-accent rounded-xl py-2 text-white text-xs font-semibold disabled:opacity-40"
+                              className="flex-1 bg-accent rounded-xl py-2 text-bg text-xs font-semibold disabled:opacity-40"
                             >
                               {t('vk_attach_btn')}
                             </button>
@@ -343,7 +343,7 @@ export default function AnketaDetail() {
                         <button
                           onClick={() => handleSetEmail(city.id)}
                           disabled={!emailText.trim()}
-                          className="flex-shrink-0 bg-accent rounded-xl px-3 py-2 text-white text-xs font-semibold disabled:opacity-40"
+                          className="flex-shrink-0 bg-accent rounded-xl px-3 py-2 text-bg text-xs font-semibold disabled:opacity-40"
                         >
                           {t('vk_attach_btn')}
                         </button>
@@ -634,7 +634,7 @@ export default function AnketaDetail() {
             <button
               onClick={handleImportPremium}
               disabled={!premImportText.trim()}
-              className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-xs font-semibold bg-accent text-white disabled:opacity-40"
+              className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-xs font-semibold bg-accent text-bg disabled:opacity-40"
             >
               <Import size={13} />
               Import to list
@@ -665,7 +665,7 @@ export default function AnketaDetail() {
                     <button
                       onClick={() => handleInstallPremium(appleId)}
                       disabled={occupied}
-                      className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity ${occupied ? 'opacity-40' : 'bg-accent text-white'}`}
+                      className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity ${occupied ? 'opacity-40' : 'bg-accent text-bg'}`}
                     >
                       <ArrowRight size={12} />
                       Connect

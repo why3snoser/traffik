@@ -62,7 +62,7 @@ export default function PhotoLightbox({ photos, index, onClose, onDelete }: Phot
      and re-anchor this `fixed` overlay to that element instead of the viewport. */
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-black/95 animate-fade-in"
+      className="design-photo-lightbox fixed inset-0 z-[100] flex flex-col"
       onClick={onClose}
     >
       {/* Top bar. The inset is applied with `max()` and an `env()` fallback
@@ -83,7 +83,7 @@ export default function PhotoLightbox({ photos, index, onClose, onDelete }: Phot
         <img
           src={photo}
           alt=""
-          className="max-w-full max-h-full object-contain rounded-xl"
+          className="design-lightbox-image max-w-full max-h-full object-contain"
           style={{ transform: `rotate(${rotation}deg)`, transition: 'transform 0.2s ease' }}
         />
       </div>
@@ -108,7 +108,7 @@ export default function PhotoLightbox({ photos, index, onClose, onDelete }: Phot
         </button>
         <button
           onClick={handleDownload}
-          className="w-11 h-11 rounded-xl bg-accent flex items-center justify-center text-white shadow-glow-sm"
+          className="w-11 h-11 rounded-xl bg-accent flex items-center justify-center text-bg shadow-glow-sm"
           title={t('photo_download')}
         >
           <Download size={18} />

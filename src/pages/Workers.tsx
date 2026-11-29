@@ -1,4 +1,6 @@
-﻿import { useMemo, useRef, useState } from 'react'
+﻿import DesignCovers from '@/design/DesignCovers'
+import DisplayTitle from '@/design/DisplayTitle'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, TrendingUp, Flame, Pencil, Zap, Users } from 'lucide-react'
 import { useStore } from '@/store'
@@ -74,16 +76,14 @@ export default function Workers() {
   const pace = sessionTotalMs > 0 ? rubToUsd(sessionEarnRub, rub2usd) / (sessionTotalMs / 3600000) : 0
 
   return (
-    <div className="px-4 pt-6 pb-28 md:pb-8 md:px-8 relative w-full max-w-6xl mx-auto">
-      {/* ── Header row — title left, primary action right ─────────────── */}
-      <div className="flex items-center justify-between gap-3 mb-5">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-text tracking-tight">{t('workers_title')}</h1>
-          <p className="text-text-muted text-sm mt-0.5">{t('workers_count')(workers.length)}</p>
-        </div>
+    <div className="design-wide px-4 pb-28 md:pb-8 md:px-8 relative w-full mx-auto">
+      <div className="design-hero">
+        <DisplayTitle>{t('workers_title')}</DisplayTitle>
+        <p className="design-hero-caption">{t('workers_count')(workers.length)}</p>
         <button
           onClick={() => setShowAdd(true)}
-          className="group inline-flex flex-shrink-0 items-center gap-2 rounded-xl btn-gradient px-4 py-2.5 text-sm font-semibold"
+          className="design-hero-action group inline-flex items-center gap-2 btn-gradient"
+          data-valley-lift
         >
           <span className="relative flex h-4 w-4 items-center justify-center overflow-hidden">
             <Plus className="absolute transition-all duration-500 group-hover:translate-x-4 group-hover:-translate-y-4" size={15} />
@@ -95,7 +95,7 @@ export default function Workers() {
 
       {/* ── Overview strip — dense stat cards ─────────────────────────── */}
       {(totalRub > 0 || streak > 0) && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 stagger">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 stagger design-reveal">
           {/* Total */}
           <div className="glass-light rounded-2xl p-4 relative overflow-hidden">
             <div className="flex items-center gap-1.5 mb-1.5">
@@ -112,7 +112,7 @@ export default function Workers() {
               <TrendingUp size={11} className="text-accent-light" />
               <p className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('stats_today')}</p>
             </div>
-            <p className="text-xl font-bold tabular-nums" style={{ color: '#DCC2F2' }}>{fmtUsd(rubToUsd(todayRub, rub2usd))}</p>
+            <p className="text-xl font-bold tabular-nums" style={{ color: '#f5efe2' }}>{fmtUsd(rubToUsd(todayRub, rub2usd))}</p>
             <p className="text-[11px] text-text-muted mt-0.5 tabular-nums">{fmtUah(usdToUah(rubToUsd(todayRub, rub2usd), usd2uah))}</p>
           </div>
 
@@ -150,7 +150,7 @@ export default function Workers() {
       {/* Workers grid */}
       {workers.length === 0 ? (
         <div className="glass-light rounded-2xl flex flex-col items-center justify-center py-20 gap-4">
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(192,159,230,0.10)', border: '1px solid rgba(192,159,230,0.2)' }}>
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(245,239,226,0.10)', border: '1px solid rgba(245,239,226,0.2)' }}>
             <Users size={26} className="text-accent-light" />
           </div>
           <div className="text-center">
@@ -171,7 +171,7 @@ export default function Workers() {
                   onClick={e => { e.stopPropagation(); setEditAvatarId(worker.id); setEditAvatarUrl(worker.avatarUrl ?? '') }}
                   className="absolute top-2 right-2 z-10 w-8 h-8 md:w-6 md:h-6 rounded-lg flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                   style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}>
-                  <Pencil size={12} style={{ color: '#C09FE6' }} />
+                  <Pencil size={12} style={{ color: '#e5dccb' }} />
                 </button>
 
                 <button className="w-full text-left active:scale-95 transition-transform" onClick={() => navigate(`/workers/${worker.id}`)}>
@@ -197,7 +197,7 @@ export default function Workers() {
                     <p className="font-semibold text-text truncate text-sm">{worker.name}</p>
                     {worker.totalProfit > 0 ? (
                       <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <p className="text-sm font-bold tabular-nums" style={{ color: '#DCC2F2' }}>{fmtUsd(usd)}</p>
+                        <p className="text-sm font-bold tabular-nums" style={{ color: '#f5efe2' }}>{fmtUsd(usd)}</p>
                         <p className="text-text-muted text-[11px] tabular-nums truncate">{fmtUah(uah)}</p>
                       </div>
                     ) : (
@@ -210,6 +210,8 @@ export default function Workers() {
           })}
         </div>
       )}
+
+      <DesignCovers />
 
       {/* Edit avatar sheet */}
       <BottomSheet

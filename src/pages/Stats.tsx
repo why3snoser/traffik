@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from 'react'
+﻿import DisplayTitle from '@/design/DisplayTitle'
+import { useMemo, useState } from 'react'
 import { TrendingUp, TrendingDown, Minus, Trophy, Zap, Star, Flame, Timer } from 'lucide-react'
 import { useStore } from '@/store'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah, ProfitType, getLevelInfo } from '@/types'
@@ -20,8 +21,8 @@ import { startOf, localDayKey } from '@/lib/dates'
 function MonthBarGradient() {
   return (
     <linearGradient id="monthBarGradient" x1="0%" x2="0%" y1="0%" y2="100%">
-      <stop offset="0%" stopColor="#DCC2F2" />
-      <stop offset="100%" stopColor="#C09FE6" />
+      <stop offset="0%" stopColor="#f5efe2" />
+      <stop offset="100%" stopColor="#e5dccb" />
     </linearGradient>
   )
 }
@@ -29,7 +30,7 @@ MonthBarGradient.displayName = 'MonthBarGradient'
 
 // One color per profit type for the breakdown legend
 const TYPE_COLORS: Record<ProfitType, string> = {
-  oplata: '#DCC2F2',
+  oplata: '#f5efe2',
   perevod: '#22d3a5',
   iks: '#f472b6',
   vozvrat: '#f59e0b',
@@ -149,7 +150,7 @@ export default function Stats() {
   const dayPct = Math.min(100, (todayUsd / dailyTargetUsd) * 100)
   const reachUsd = Math.max(0, dailyTargetUsd - todayUsd)
   const ringData = useMemo(() => [
-    { label: t('stats_today'), value: todayUsd, color: '#C09FE6' },
+    { label: t('stats_today'), value: todayUsd, color: '#e5dccb' },
     { label: t('stats_to_goal'), value: reachUsd, color: 'rgba(255,255,255,0.10)' },
   ], [todayUsd, reachUsd, lang])
 
@@ -284,14 +285,14 @@ export default function Stats() {
   const medals = ['🥇', '🥈', '🥉']
 
   return (
-    <div className="px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full max-w-6xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-text">{t('stats_title')}</h1>
+    <div className="design-wide px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full mx-auto">
+      <div className="design-section-heading">
+        <DisplayTitle>{t('stats_title')}</DisplayTitle>
         <p className="text-text-muted text-sm mt-1">{t('stats_overview')}</p>
       </div>
 
       {/* Key stats */}
-      <div className="grid grid-cols-3 gap-3 mb-5 stagger">
+      <div className="grid grid-cols-3 gap-3 mb-5 stagger design-reveal">
         {[
           { label: t('stats_earned'), value: fmtUsd(totalUsd), sub: fmtUah(totalUah) },
           { label: t('stats_deals'), value: String(profits.length), sub: t('stats_deals_each')(fmtUsd(avgUsd)) },
@@ -316,7 +317,7 @@ export default function Stats() {
           <span className="text-xs text-text-muted">{levelInfo.currentXp.toLocaleString()} / {levelInfo.neededXp.toLocaleString()} ₴</span>
         </div>
         <div className="h-2 bg-black/30 rounded-full overflow-hidden mb-2">
-          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'linear-gradient(90deg,#C09FE6,#B18BE0)' }} />
+          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'linear-gradient(90deg,#e5dccb,#b3a58f)' }} />
         </div>
         <p className="text-text-muted text-xs">{Math.round(levelInfo.neededXp - levelInfo.currentXp).toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</p>
       </div>
@@ -351,7 +352,7 @@ export default function Stats() {
         <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between gap-2 text-xs text-text-muted flex-wrap">
           <span>{t('stats_sessions_label')} <b className="text-white">{fmtClock(sessionTotalMs)}</b> · {t('stats_all_time')(sessions.length)}</span>
           <span>{t('stats_daily_target')(fmtUsd(dailyTargetUsd))}</span>
-          {sessionRate > 0 && <span className="font-bold" style={{ color: '#C09FE6' }}>{t('per_hour')(fmtUsd(sessionRate))}</span>}
+          {sessionRate > 0 && <span className="font-bold" style={{ color: '#e5dccb' }}>{t('per_hour')(fmtUsd(sessionRate))}</span>}
         </div>
       </div>
 
@@ -405,7 +406,7 @@ export default function Stats() {
               <button
                 key={r}
                 onClick={() => setDailyRange(r)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${dailyRange === r ? 'bg-accent text-white' : 'text-text-muted hover:text-text'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${dailyRange === r ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
               >
                 {r === '7d' ? t('range_days')(7) : r === '30d' ? t('range_days')(30) : t('range_days')(90)}
               </button>
@@ -420,15 +421,15 @@ export default function Stats() {
           animationDuration={900}
         >
           <Grid horizontal numTicksRows={4} />
-          <Area dataKey="usd" fill="#C09FE6" fillOpacity={0.35} strokeWidth={2} fadeEdges dashFromIndex={dailyData.length - 1} />
-          <Area dataKey="avg" stroke="rgba(230,214,246,0.55)" fill="rgba(192,159,230,0.12)" strokeWidth={1.5} fillOpacity={0.5} fadeEdges={false} showLine />
+          <Area dataKey="usd" fill="#e5dccb" fillOpacity={0.35} strokeWidth={2} fadeEdges dashFromIndex={dailyData.length - 1} />
+          <Area dataKey="avg" stroke="rgba(245,239,226,0.55)" fill="rgba(245,239,226,0.12)" strokeWidth={1.5} fillOpacity={0.5} fadeEdges={false} showLine />
           <XAxis numTicks={dailyDays <= 7 ? 7 : 5} tickerHalfWidth={40} />
           <ChartTooltip
             showDatePill={false}
             rows={point => {
               const usd = typeof point.usd === 'number' ? point.usd : 0
               return [
-                { color: '#C09FE6', label: t('stats_earnings'), value: fmtUsd(usd) },
+                { color: '#e5dccb', label: t('stats_earnings'), value: fmtUsd(usd) },
                 { color: 'rgba(255,255,255,0.25)', label: '₴', value: fmtUah(usdToUah(usd, u2ua)) },
               ]
             }}
@@ -576,10 +577,10 @@ export default function Stats() {
                       <span className="text-xs text-text-muted whitespace-nowrap ml-2">{fmtClock(ms)}</span>
                     </div>
                     <div className="h-1.5 bg-black/30 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#C09FE6,#B18BE0)' }} />
+                      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#e5dccb,#b3a58f)' }} />
                     </div>
                     <div className="flex justify-between items-baseline mt-1">
-                      <span className="text-xs font-bold" style={{ color: '#C09FE6' }}>+{fmtUsd(earnedUsd)}</span>
+                      <span className="text-xs font-bold" style={{ color: '#e5dccb' }}>+{fmtUsd(earnedUsd)}</span>
                       {rate > 0 && <span className="text-[10px] text-text-muted">{t('per_hour')(fmtUsd(rate))}</span>}
                     </div>
                   </div>
@@ -628,7 +629,7 @@ export default function Stats() {
                     </p>
                   </div>
                   {usd > 0 ? (
-                    <span className="text-xs font-bold" style={{ color: '#C09FE6' }}>+{fmtUsd(usd)}</span>
+                    <span className="text-xs font-bold" style={{ color: '#e5dccb' }}>+{fmtUsd(usd)}</span>
                   ) : (
                     <span className="text-[10px] text-text-muted">—</span>
                   )}
@@ -650,7 +651,7 @@ export default function Stats() {
               label: w.name,
               value: rubToUsd(w.totalProfit, r2u),
               maxValue: rubToUsd(topWorkers[0].totalProfit, r2u),
-              color: i === 0 ? '#DCC2F2' : 'rgba(192,159,230,0.45)',
+              color: i === 0 ? '#f5efe2' : 'rgba(245,239,226,0.45)',
               rank: i < 3 ? medals[i] : String(i + 1),
               isMedal: i < 3,
               emoji: w.emoji,

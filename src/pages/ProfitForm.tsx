@@ -53,7 +53,7 @@ export default function ProfitForm() {
             <ArrowLeft size={18} />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-text tracking-tight">{t('add_profit_btn')}</h1>
+            <h1 className="design-heading text-xl font-bold text-text tracking-tight">{t('add_profit_btn')}</h1>
             {worker && <p className="text-text-muted text-sm">{worker.emoji} {worker.name}</p>}
           </div>
         </div>
@@ -86,7 +86,7 @@ export default function ProfitForm() {
         </div>
 
         {amountNum > 0 && (
-          <div className="rounded-2xl p-4" style={{ background: 'rgba(192,159,230,0.07)', border: '1px solid rgba(192,159,230,0.2)' }}>
+          <div className="rounded-2xl p-4" style={{ background: 'rgba(245,239,226,0.07)', border: '1px solid rgba(245,239,226,0.2)' }}>
             <div className="flex items-center gap-2 mb-3">
               <Calculator size={16} className="text-accent-light" />
               <span className="text-sm font-semibold text-text">{t('profit_my_share')}</span>

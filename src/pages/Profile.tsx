@@ -8,7 +8,7 @@ import { BottomSheet } from '@/components/BottomSheet'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah, getLevelInfo } from '@/types'
 import { useT } from '@/i18n'
 
-const CONFETTI_COLORS = ['#C09FE6', '#DCC2F2', '#E5C878', '#F0647A', '#ffffff', '#EADCF7']
+const CONFETTI_COLORS = ['#e5dccb', '#f5efe2', '#E5C878', '#F0647A', '#ffffff', '#faf6ed']
 
 function Confetti({ active }: { active: boolean }) {
   const particles = useRef(
@@ -134,7 +134,7 @@ export default function Profile() {
       <Confetti active={showConfetti} />
       {/* Language pill — pinned to the top-right corner and sticky, so switching
           language never means digging through the settings sheet. */}
-      <div className="sticky top-2 z-40 flex justify-end mb-2">
+      <div className="design-language sticky z-40 flex justify-end mb-2">
         <LanguageSelector />
       </div>
       <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
@@ -147,8 +147,8 @@ export default function Profile() {
           <div className="w-14 h-14 rounded-2xl bg-accent/20 border border-accent/30 flex items-center justify-center">
             <span className="text-2xl">👑</span>
           </div>
-          <div className="flex-1 relative">
-            <h2 className="text-xl font-bold text-white">{profile.name}</h2>
+          <div className="min-w-0 flex-1 relative">
+            <h2 className="design-heading text-xl font-bold text-white break-words">{profile.name}</h2>
             <div className="flex items-center gap-1.5 text-white/70 text-sm">
               <Zap size={12} />
               <span>{t('level_label')} {levelInfo.level}</span>
@@ -164,7 +164,7 @@ export default function Profile() {
           <span>{levelInfo.neededXp.toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</span>
         </div>
         <div className="h-1.5 bg-black/30 rounded-full overflow-hidden mb-4 relative">
-          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: '#C09FE6', boxShadow: '0 0 8px rgba(192,159,230,0.6)' }} />
+          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: '#e5dccb', boxShadow: '0 0 8px rgba(245,239,226,0.6)' }} />
         </div>
 
       </div>

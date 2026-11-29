@@ -71,7 +71,7 @@ export function ScreenTimeCard() {
               key={r.id}
               onClick={() => setRange(r.id)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
-                range === r.id ? 'bg-accent text-white' : 'text-text-muted hover:text-text'
+                range === r.id ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
               }`}
             >
               {r.id === 'today' ? t('range_today') : t('range_days')(r.days)}
@@ -131,9 +131,9 @@ export function ScreenTimeCard() {
                       height: `${height * 100}%`,
                       minHeight: ms > 0 ? 3 : 0,
                       background: strong
-                        ? 'linear-gradient(180deg,#DCC2F2,#C09FE6)'
+                        ? 'linear-gradient(180deg,#f5efe2,#e5dccb)'
                         : 'rgba(255,255,255,0.12)',
-                      boxShadow: isNow ? '0 0 10px rgba(192,159,230,0.55)' : undefined,
+                      boxShadow: isNow ? '0 0 10px rgba(245,239,226,0.55)' : undefined,
                     }}
                   />
                 )
