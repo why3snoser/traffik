@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { supabase } from '@/lib/supabase'
+import { ANGELINA_PHOTOS, BUSINKA_GOAL_ID, BUSINKA_GOAL_TITLE } from '@/lib/goalImage'
 import {
   Worker, Anketa, ProfitEntry, UserProfile, Goal,
   CityEntry, VKAccount, AppleIdEntry, SessionRecord, SessionTimer,
@@ -95,38 +96,30 @@ const DEFAULT_GOALS: Goal[] = [
     ],
   },
   {
-    id: 'goal-angelina',
-    title: 'Ангелина 💕',
-    emoji: '💕',
+    id: BUSINKA_GOAL_ID,
+    title: BUSINKA_GOAL_TITLE,
+    emoji: '🤍',
     targetAmount: 10000,
     savedAmount: 0,
     color: '#f472b6',
-    // Background-free cutout, so this goal now behaves like the iPhone and the
-    // MacBook: round frame, contained artwork, no special photo treatment.
-    imageUrl: '/goals/angelina.png?v=1',
-    // Bounding-box math caps a 0.461 ratio at ~1.29 inside the round mask, but
-    // this cutout's corners are transparent — only the jeans reach wide, and at
-    // 1.35 their bottom corners land at 49% of the 50% radius.
-    imageScale: 1.35,
+    imageUrl: ANGELINA_PHOTOS.portrait,
     description: 'Цель мечты',
     variants: [
       {
         id: 'left',
         label: 'Фото 1',
-        title: 'Ангелина 💕',
+        title: BUSINKA_GOAL_TITLE,
         description: 'Цель мечты',
-        image: '/goals/angelina.png?v=1',
+        image: ANGELINA_PHOTOS.portrait,
         color: '#f472b6',
       },
       {
         id: 'right',
         label: 'Фото 2',
-        title: 'Ангелина 💕',
+        title: BUSINKA_GOAL_TITLE,
         description: 'Цель мечты',
-        image: 'https://i.ibb.co/1G0Kr3Gq/photo-2026-04-23-03-03-04.jpg',
+        image: ANGELINA_PHOTOS.closeUp,
         color: '#ec4899',
-        // Still an uncropped photo — keep the frameless, edge-dissolved
-        // treatment for this one only.
         imageFit: 'cover',
       },
     ],
@@ -142,7 +135,7 @@ const DEFAULT_GOALS: Goal[] = [
  * re-synced, and a goal the user re-imaged themselves is left alone.
  */
 const RETIRED_GOAL_IMAGES: Record<string, string> = {
-  'goal-angelina': 'https://i.postimg.cc/CLGnK9W0/photo-2026-04-06-03-06-26.jpg',
+  [BUSINKA_GOAL_ID]: 'https://i.postimg.cc/CLGnK9W0/photo-2026-04-06-03-06-26.jpg',
 }
 
 /** Re-sync just the fields that decide how a goal is drawn; progress is kept. */
@@ -264,8 +257,6 @@ interface AppState {
   setVkForCity: (anketaId: string, cityId: string, login: string, password: string) => Promise<void>
   removeVkFromCity: (anketaId: string, cityId: string) => Promise<void>
 
-  setEmailForCity: (anketaId: string, cityId: string, email: string) => Promise<void>
-  removeEmailFromCity: (anketaId: string, cityId: string) => Promise<void>
 
   addProfit: (workerId: string, amount: number, type: ProfitType, note?: string, anketaId?: string) => Promise<void>
   deleteProfit: (id: string) => Promise<void>
@@ -387,8 +378,7 @@ export const useStore = create<AppState>()((set, get) => ({
         profile.goals = DEFAULT_GOALS
       } else {
         // Goals the user has given their own image are treated as user-customized:
-        // never rename, replace or touch them — only heal goals that still use the
-        // default placeholder (no imageUrl yet).
+        // Preserve custom artwork while filling in missing or retired defaults.
         const seen = new Set<string>()
         const placeholderRenames: Record<string, string> = { 'goal-bmw': 'goal-macbook', 'goal-apt': 'goal-earbuds' }
         profile.goals = profile.goals
@@ -410,6 +400,12 @@ export const useStore = create<AppState>()((set, get) => ({
             if (def) return { ...def, savedAmount: g.savedAmount }
             return g
           })
+          .map(g => g.id === BUSINKA_GOAL_ID ? {
+            ...g,
+            title: BUSINKA_GOAL_TITLE,
+            emoji: '🤍',
+            variants: g.variants?.map(variant => ({ ...variant, title: BUSINKA_GOAL_TITLE })),
+          } : g)
           .filter(g => {
             if (seen.has(g.id)) return false
             seen.add(g.id)
@@ -586,22 +582,6 @@ export const useStore = create<AppState>()((set, get) => ({
     const anketa = get().anketas.find(a => a.id === anketaId)
     if (!anketa) return
     const updatedCities = anketa.cities.map(c => c.id === cityId ? { ...c, vk: undefined } : c)
-    await get().updateAnketa(anketaId, { cities: updatedCities })
-  },
-
-  setEmailForCity: async (anketaId, cityId, email) => {
-    const anketa = get().anketas.find(a => a.id === anketaId)
-    if (!anketa) return
-    const updatedCities = anketa.cities.map(c =>
-      c.id === cityId ? { ...c, email } : c
-    )
-    await get().updateAnketa(anketaId, { cities: updatedCities })
-  },
-
-  removeEmailFromCity: async (anketaId, cityId) => {
-    const anketa = get().anketas.find(a => a.id === anketaId)
-    if (!anketa) return
-    const updatedCities = anketa.cities.map(c => c.id === cityId ? { ...c, email: undefined } : c)
     await get().updateAnketa(anketaId, { cities: updatedCities })
   },
 

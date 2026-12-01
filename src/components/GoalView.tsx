@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import {
   Gauge,
+  Play,
   Wallet,
   X,
   TrendingUp,
@@ -11,7 +12,12 @@ import {
 import { useStore } from '@/store'
 import { rubToUsd, fmtUsd } from '@/types'
 import { useT } from '@/i18n'
-import { GOAL_FRAME_PHOTO_SHOWCASE, GOAL_FRAME_SHOWCASE, goalPhotoStyle, resolveGoalImage } from '@/lib/goalImage'
+import { GoalPortrait } from '@/components/GoalPortrait'
+import { GoalWhiteHeart } from '@/components/GoalWhiteHeart'
+import {
+  BUSINKA_GOAL_ID, GOAL_FRAME_PHOTO_SHOWCASE, GOAL_FRAME_PORTRAIT_SHOWCASE, GOAL_FRAME_SHOWCASE,
+  getGoalMedia, goalPhotoStyle, goalPortraitStyle, resolveGoalImage,
+} from '@/lib/goalImage'
 import { lockBodyScroll, unlockBodyScroll } from '@/lib/bodyScrollLock'
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -41,8 +47,10 @@ interface ProductData {
   id: string
   label: string
   title: string
+  showWhiteHeart: boolean
   description: string
   image?: string
+  video?: string
   imagePosition?: string
   imageFit?: 'contain' | 'cover'
   imageScale?: number
@@ -134,7 +142,8 @@ const BackgroundGradient = ({ isLeft, color }: { isLeft: boolean; color: string 
  */
 const ProductVisual = ({ data, isLeft }: { data: ProductData; isLeft: boolean }) => {
   const layout = resolveGoalImage(data, true)
-  const isCover = data.imageFit === 'cover'
+  const portrait = goalPortraitStyle(data.image)
+  const isPhoto = data.imageFit === 'cover' || !!portrait
   const ringWhite = 'rgba(255, 255, 255, 0.1)'
 
   const motionProps = {
@@ -146,7 +155,7 @@ const ProductVisual = ({ data, isLeft }: { data: ProductData; isLeft: boolean })
 
   return (
   <motion.div layout="position" className="relative group shrink-0">
-    {!isCover && (
+    {!isPhoto && !data.video && (
       <>
         {/* Animated rings — dashed white outline with the accent lit on the side
             the composition is anchored to. */}
@@ -178,7 +187,33 @@ const ProductVisual = ({ data, isLeft }: { data: ProductData; isLeft: boolean })
     )}
 
     {/* Image Container — consistent responsive height via aspect-square */}
-    {isCover ? (
+    {data.video ? (
+      <video
+        key={data.id}
+        src={data.video}
+        poster={data.image}
+        aria-label={data.label}
+        controls
+        playsInline
+        preload="metadata"
+        className="block aspect-video w-[min(84vw,42rem)] rounded-3xl bg-black/30 object-contain ring-1 ring-white/10 md:w-[min(48vw,40rem,65svh)]"
+      />
+    ) : data.image && portrait ? (
+      <div className={`relative ${GOAL_FRAME_PORTRAIT_SHOWCASE}`}>
+        <AnimatePresence initial={false} mode="wait">
+          <motion.div
+            key={data.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="absolute inset-0"
+          >
+            <GoalPortrait src={data.image} alt={data.title} imageStyle={portrait} className="size-full rounded-3xl" />
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    ) : isPhoto ? (
       /* Photo goal — no frame: the shot floats on its own ambient light and its
          edges dissolve, so nothing outlines it and nothing gets cropped. */
       <div className="relative">
@@ -287,9 +322,10 @@ const ProductDetails = ({ data, isLeft, t }: { data: ProductData; isLeft: boolea
       </motion.h2>
       <motion.h1
         variants={ANIMATIONS.item}
-        className="text-4xl md:text-5xl font-bold tracking-tight mb-2 text-transparent bg-clip-text bg-gradient-to-b from-white to-zinc-500"
+        className="mb-2 flex items-center gap-2 text-4xl font-bold tracking-tight md:text-5xl"
       >
-        {data.title}
+        <span className="bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">{data.title}</span>
+        {data.showWhiteHeart && <GoalWhiteHeart />}
       </motion.h1>
       <motion.p
         variants={ANIMATIONS.item}
@@ -355,7 +391,7 @@ const Switcher = ({
   buttonClassName = 'w-14 h-12 rounded-full text-2xl',
   surfaceId = 'island-surface',
 }: {
-  options: { id: string; label: string }[]
+  options: { id: string; label: string; accessibleLabel?: string; image?: string; video?: string; icon?: ReactNode }[]
   activeId: string
   onToggle: (id: string) => void
   buttonClassName?: string
@@ -369,34 +405,49 @@ const Switcher = ({
         layout
         className="mx-auto w-max flex items-center gap-1 p-1.5 rounded-full bg-zinc-900/80 backdrop-blur-2xl border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/5"
       >
-        {options.map((opt) => (
-          <motion.button
-            key={opt.id}
-            onClick={() => onToggle(opt.id)}
-            whileTap={{ scale: 0.96 }}
-            className={`relative shrink-0 flex items-center justify-center focus:outline-none ${buttonClassName}`}
-          >
-            {activeId === opt.id && (
-              <motion.div
-                layoutId={surfaceId}
-                className="absolute inset-0 rounded-full bg-gradient-to-b from-white/10 to-white/5 shadow-inner"
-                transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              />
-            )}
-            <span
-              className={`relative z-10 transition-colors duration-300 ${activeId === opt.id ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
+        {options.map((opt) => {
+          const portrait = goalPortraitStyle(opt.image)
+          return (
+            <motion.button
+              key={opt.id}
+              onClick={() => onToggle(opt.id)}
+              aria-label={opt.accessibleLabel}
+              aria-pressed={activeId === opt.id}
+              whileTap={{ scale: 0.96 }}
+              className={`relative shrink-0 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${buttonClassName}`}
             >
-              {opt.label}
-            </span>
-            {activeId === opt.id && (
-              <motion.span
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-6 rounded-full bg-gradient-to-r from-transparent via-white/60 to-transparent"
-              />
-            )}
-          </motion.button>
-        ))}
+              {activeId === opt.id && (
+                <motion.div
+                  layoutId={surfaceId}
+                  className="absolute inset-0 rounded-full bg-gradient-to-b from-white/10 to-white/5 shadow-inner"
+                  transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+                />
+              )}
+              <span
+                className={`relative z-10 flex items-center transition-colors duration-300 ${portrait ? 'flex-col gap-0.5 leading-tight' : 'gap-1.5'} ${activeId === opt.id ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
+              >
+                {opt.image && portrait && (
+                  <span className="relative">
+                    <GoalPortrait src={opt.image} alt="" imageStyle={portrait} className="size-8 shrink-0 rounded-lg" />
+                    {opt.video && (
+                      <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/30 text-white">
+                        <Play size={13} fill="currentColor" aria-hidden="true" />
+                      </span>
+                    )}
+                  </span>
+                )}
+                {opt.icon ?? opt.label}
+              </span>
+              {activeId === opt.id && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-6 rounded-full bg-gradient-to-r from-transparent via-white/60 to-transparent"
+                />
+              )}
+            </motion.button>
+          )
+        })}
       </motion.div>
     </div>
   </div>
@@ -423,7 +474,8 @@ export default function GoalView({ goalId }: { goalId: string }) {
   const currentIndex = Math.max(0, goals.findIndex(g => g.id === current?.id))
 
   // Sub-product switching (Left/Right earbuds) like the reference
-  const variants = current?.variants ?? []
+  const { imageUrl, variants } = getGoalMedia(current)
+  const hasPreviews = variants.some(variant => !!goalPortraitStyle(variant.image))
   const activeVariant = variants.length > 0
     ? (variants.find(v => v.id === variantId) ?? variants[0])
     : undefined
@@ -478,7 +530,9 @@ export default function GoalView({ goalId }: { goalId: string }) {
   // reads below. All hooks above have already run, so this early return is safe.
   if (!current) return null
 
-  const isLeft = activeVariant ? activeVariant.id === 'left' : currentIndex % 2 === 0
+  const image = activeVariant?.image ?? imageUrl
+  const isLeft = !!activeVariant?.video || !!goalPortraitStyle(image)
+    || (activeVariant ? activeVariant.id === 'left' : currentIndex % 2 === 0)
 
   const pct = Math.min(100, (totalUsd / current.targetAmount) * 100)
   const remaining = current.targetAmount - totalUsd
@@ -488,10 +542,12 @@ export default function GoalView({ goalId }: { goalId: string }) {
     id: activeVariant ? `${current.id}:${activeVariant.id}` : current.id,
     label: activeVariant?.label ?? current.emoji,
     title: activeVariant?.title ?? current.title,
+    showWhiteHeart: current.id === BUSINKA_GOAL_ID,
     description: activeVariant?.description
       ?? current.description
       ?? t('goal_desc_fallback'),
-    image: activeVariant?.image ?? current.imageUrl,
+    image,
+    video: activeVariant?.video,
     // A variant may carry artwork of a different kind than the goal's own — a
     // cutout beside a plain photo — so it gets to override the fit it is drawn
     // with, falling back to the goal when it does not care.
@@ -561,7 +617,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
       <main
         className="absolute inset-0 z-10 overflow-y-auto overscroll-contain flex px-5 md:px-6 pt-24 md:pt-16"
         style={{
-          paddingBottom: `calc(env(safe-area-inset-bottom, 0px) + ${variants.length > 0 ? '13rem' : '9.5rem'})`,
+          paddingBottom: `calc(env(safe-area-inset-bottom, 0px) + ${hasPreviews ? '13.5rem' : variants.length > 0 ? '13rem' : '9.5rem'})`,
         }}
       >
         <motion.div
@@ -594,14 +650,21 @@ export default function GoalView({ goalId }: { goalId: string }) {
       >
         {variants.length > 0 && (
           <Switcher
-            options={variants.map(v => ({ id: v.id, label: v.label }))}
+            options={variants.map(v => ({ id: v.id, label: v.label, image: v.image, video: v.video }))}
             activeId={activeVariant!.id}
             onToggle={handleVariantToggle}
-            buttonClassName="w-24 h-12 rounded-full text-sm font-medium"
+            buttonClassName={hasPreviews
+              ? 'w-[3.75rem] h-14 rounded-2xl text-[10px] font-medium'
+              : 'w-24 h-12 rounded-full text-sm font-medium'}
           />
         )}
         <Switcher
-          options={goals.map(g => ({ id: g.id, label: g.emoji }))}
+          options={goals.map(g => ({
+            id: g.id,
+            label: g.emoji,
+            accessibleLabel: g.title,
+            icon: g.id === BUSINKA_GOAL_ID ? <GoalWhiteHeart /> : undefined,
+          }))}
           activeId={current.id}
           onToggle={handleGoalToggle}
           buttonClassName="w-14 h-12 rounded-full text-2xl"

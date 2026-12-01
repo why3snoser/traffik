@@ -2,7 +2,9 @@ import { motion } from 'framer-motion'
 import { Maximize2, Trash2 } from 'lucide-react'
 import type { Goal } from '@/types'
 import { useT } from '@/i18n'
-import { GOAL_FRAME_CARD, GOAL_FRAME_PHOTO_CARD, goalPhotoStyle, resolveGoalImage } from '@/lib/goalImage'
+import { GoalPortrait } from '@/components/GoalPortrait'
+import { GoalWhiteHeart } from '@/components/GoalWhiteHeart'
+import { BUSINKA_GOAL_ID, GOAL_FRAME_CARD, GOAL_FRAME_PHOTO_CARD, getGoalMedia, goalPhotoStyle, goalPortraitStyle, resolveGoalImage } from '@/lib/goalImage'
 
 function hexToRgba(hex: string, alpha: number): string {
   const h = hex.replace('#', '')
@@ -26,8 +28,11 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
   const t = useT()
   const pct = Math.min(100, (totalUsd / goal.targetAmount) * 100)
   const color = goal.color ?? '#e5dccb'
+  const showWhiteHeart = goal.id === BUSINKA_GOAL_ID
   const image = resolveGoalImage(goal)
-  const isPhoto = goal.imageFit === 'cover' && !!goal.imageUrl
+  const { imageUrl } = getGoalMedia(goal)
+  const portrait = goalPortraitStyle(imageUrl)
+  const isPhoto = !!imageUrl && (goal.imageFit === 'cover' || !!portrait)
 
   return (
     <motion.button
@@ -67,16 +72,18 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
                 : `relative ${GOAL_FRAME_CARD} ${image.padClass} rounded-full border border-white/10 bg-black/30 flex items-center justify-center overflow-hidden`
             }
           >
-            {goal.imageUrl ? (
+            {imageUrl && portrait ? (
+              <GoalPortrait src={imageUrl} alt={goal.title} imageStyle={portrait} className="size-full rounded-2xl" />
+            ) : imageUrl ? (
               <img
-                src={goal.imageUrl}
+                src={imageUrl}
                 alt={goal.title}
                 className={`w-full h-full ${image.fitClass}`}
                 style={isPhoto ? goalPhotoStyle(goal.imagePosition) : image.style}
                 draggable={false}
               />
             ) : (
-              <span className="text-4xl leading-none goal-float">{goal.emoji}</span>
+              <span className="text-4xl leading-none goal-float">{showWhiteHeart ? <GoalWhiteHeart /> : goal.emoji}</span>
             )}
           </div>
         </div>
@@ -84,10 +91,11 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
         {/* Content */}
         <div className="flex-1 min-w-0">
           <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 mb-1">
-            {goal.emoji} · {t('goal_kicker')}
+            {!showWhiteHeart && `${goal.emoji} · `}{t('goal_kicker')}
           </p>
-          <h4 className="text-xl md:text-2xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white to-zinc-500 truncate">
-            {goal.title}
+          <h4 className={`flex items-center gap-1 font-bold tracking-tight ${showWhiteHeart ? 'text-lg sm:text-xl md:text-2xl' : 'text-xl md:text-2xl'}`}>
+            <span className="min-w-0 truncate bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">{goal.title}</span>
+            {showWhiteHeart && <GoalWhiteHeart />}
           </h4>
           {goal.description && (
             <p className="mt-1 text-sm text-zinc-500 line-clamp-2">{goal.description}</p>

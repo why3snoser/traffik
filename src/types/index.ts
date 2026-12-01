@@ -80,6 +80,7 @@ export interface GoalVariant {
   title: string
   description: string
   image: string
+  video?: string
   color: string       // Accent color for this variant
   // Artwork of one goal can be mixed: a background-free cutout next to a plain
   // photo. When set, these win over the goal's own values for this variant.
@@ -159,12 +160,14 @@ export function fmtRub(rub: number): string {
   return rub.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' ₽'
 }
 
+const LEVEL_XP_STEP = 1000
+
 // Level N requires N*1000 UAH to complete (1→2: 1k, 2→3: 2k, etc.)
 export function getLevelInfo(totalUah: number): { level: number; progress: number; currentXp: number; neededXp: number } {
   let level = 1
   let cumulative = 0
   while (true) {
-    const needed = level * 1000
+    const needed = level * LEVEL_XP_STEP
     if (cumulative + needed > totalUah) {
       const current = Math.floor(totalUah - cumulative)
       return { level, progress: current / needed, currentXp: current, neededXp: needed }
@@ -172,6 +175,13 @@ export function getLevelInfo(totalUah: number): { level: number; progress: numbe
     cumulative += needed
     level++
   }
+}
+
+export function getWorkerRank(totalUah: number): 1 | 2 | 3 {
+  // At rank III the badge is the same for every subsequent level.
+  const rankedTotal = Number.isFinite(totalUah) ? Math.min(totalUah, 3 * LEVEL_XP_STEP) : 0
+  const { level } = getLevelInfo(rankedTotal)
+  return level >= 3 ? 3 : level === 2 ? 2 : 1
 }
 
 // Parse VK account list: "ID:password:token:useragent" per line

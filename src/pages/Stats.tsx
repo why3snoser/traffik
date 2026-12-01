@@ -15,6 +15,7 @@ import {
 } from '@/components/charts'
 import type { HeatmapColumn } from '@/components/charts/heatmap'
 import { ScreenTimeCard } from '@/components/ScreenTimeCard'
+import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { startOf, localDayKey } from '@/lib/dates'
 
 // Vertical blue gradient for the monthly bars (hoisted into the chart <defs>)
@@ -58,18 +59,18 @@ function BreakdownLegendRow() {
 }
 
 // Legend row for "Worker ranking"
-function WorkerRankLegendRow() {
-  const { item } = useLegendItem()
+function WorkerRankLegendRow({ usdToUahRate }: { usdToUahRate: number }) {
+  const { item, index } = useLegendItem()
   const navigate = useNavigate()
   return (
     <button
       onClick={() => item.id && navigate(`/workers/${item.id}`)}
       className="flex items-center gap-3 text-left w-full"
     >
-      <span className="text-lg w-7 text-center shrink-0">
-        {item.isMedal ? item.rank : <span className="text-sm font-bold text-text-muted">{item.rank}</span>}
+      <span className={`w-7 shrink-0 text-center text-sm font-bold tabular-nums ${index === 0 ? 'text-warning' : 'text-text-muted'}`}>
+        {index + 1}
       </span>
-      <span className="text-xl shrink-0">{item.emoji}</span>
+      <WorkerRankBadge totalUah={usdToUah(item.value, usdToUahRate)} />
       <div className="flex-1">
         <div className="flex justify-between items-baseline">
           <span className="text-sm text-text font-medium">{item.label}</span>
@@ -282,7 +283,6 @@ export default function Stats() {
   const topWorkers = useMemo(() =>
     [...workers].sort((a, b) => b.totalProfit - a.totalProfit).filter(w => w.totalProfit > 0),
     [workers])
-  const medals = ['🥇', '🥈', '🥉']
 
   return (
     <div className="design-wide px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full mx-auto">
@@ -570,7 +570,7 @@ export default function Stats() {
               const pct = totalUsd > 0 ? (earnedUsd / sessionProfitUsd) * 100 : 0
               return (
                 <button key={w.id} onClick={() => navigate(`/workers/${w.id}`)} className="flex items-center gap-3 text-left w-full rounded-xl p-2 hover:bg-white/5 transition-all duration-200">
-                  <span className="text-xl">{w.emoji}</span>
+                  <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-baseline mb-1">
                       <span className="text-sm text-text font-medium truncate">{w.name}</span>
@@ -618,7 +618,11 @@ export default function Stats() {
               const w = workers.find(x => x.id === s.workerId)
               return (
                 <div key={s.id} className="flex items-center gap-3 bg-black/20 rounded-xl px-3 py-2">
-                  <span className="text-base">{w ? w.emoji : '⏱️'}</span>
+                  {w ? (
+                    <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
+                  ) : (
+                    <Timer size={17} className="shrink-0 text-text-muted" aria-hidden="true" />
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-2">
                       <p className="text-xs font-medium text-text">{w ? w.name : ''}{w ? ' · ' : ''}{fmtClock(s.durationMs)}</p>
@@ -652,15 +656,12 @@ export default function Stats() {
               value: rubToUsd(w.totalProfit, r2u),
               maxValue: rubToUsd(topWorkers[0].totalProfit, r2u),
               color: i === 0 ? '#f5efe2' : 'rgba(245,239,226,0.45)',
-              rank: i < 3 ? medals[i] : String(i + 1),
-              isMedal: i < 3,
-              emoji: w.emoji,
               id: w.id,
               subtext: fmtUah(usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)),
             }))}
           >
             <LegendItem className="hover:translate-x-1">
-              <WorkerRankLegendRow />
+              <WorkerRankLegendRow usdToUahRate={u2ua} />
             </LegendItem>
           </Legend>
         </div>

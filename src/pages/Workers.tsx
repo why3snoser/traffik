@@ -1,13 +1,13 @@
-﻿import DesignCovers from '@/design/DesignCovers'
-import DisplayTitle from '@/design/DisplayTitle'
+﻿import DisplayTitle from '@/design/DisplayTitle'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, TrendingUp, Flame, Pencil, Zap, Users } from 'lucide-react'
 import { useStore } from '@/store'
 import { BottomSheet } from '@/components/BottomSheet'
+import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah } from '@/types'
 import { useT } from '@/i18n'
-import { WORKER_EMOJIS } from '@/lib/emoji'
+import { DEFAULT_WORKER_EMOJI } from '@/lib/emoji'
 import { startOf, localDayKey } from '@/lib/dates'
 
 export default function Workers() {
@@ -16,7 +16,6 @@ export default function Workers() {
   const t = useT()
   const [showAdd, setShowAdd] = useState(false)
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState('👤')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [editAvatarId, setEditAvatarId] = useState<string | null>(null)
   const [editAvatarUrl, setEditAvatarUrl] = useState('')
@@ -35,9 +34,9 @@ export default function Workers() {
     savingRef.current = true
     setSaving(true)
     try {
-      const w = await addWorker(name.trim(), emoji)
+      const w = await addWorker(name.trim(), DEFAULT_WORKER_EMOJI)
       if (avatarUrl.trim()) await setWorkerAvatar(w.id, avatarUrl.trim())
-      setName(''); setEmoji('👤'); setAvatarUrl(''); setShowAdd(false)
+      setName(''); setAvatarUrl(''); setShowAdd(false)
       navigate(`/workers/${w.id}`)
     } finally {
       savingRef.current = false
@@ -45,6 +44,10 @@ export default function Workers() {
     }
   }
 
+  const sortedWorkers = useMemo(
+    () => [...workers].sort((a, b) => b.totalProfit - a.totalProfit),
+    [workers]
+  )
   const totalRub = workers.reduce((s, w) => s + w.totalProfit, 0)
   const totalUsd = rubToUsd(totalRub, rub2usd)
   const totalUah = usdToUah(totalUsd, usd2uah)
@@ -160,7 +163,7 @@ export default function Workers() {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 stagger">
-          {workers.map((worker) => {
+          {sortedWorkers.map((worker) => {
             const usd = rubToUsd(worker.totalProfit, rub2usd)
             const uah = usdToUah(usd, usd2uah)
             return (
@@ -175,8 +178,7 @@ export default function Workers() {
                 </button>
 
                 <button className="w-full text-left active:scale-95 transition-transform" onClick={() => navigate(`/workers/${worker.id}`)}>
-                  {/* Avatar image or emoji header */}
-                  {worker.avatarUrl ? (
+                  {worker.avatarUrl && (
                     <div className="relative h-24 overflow-hidden">
                       <img src={worker.avatarUrl} alt={worker.name}
                         className="w-full h-full object-cover"
@@ -184,20 +186,18 @@ export default function Workers() {
                       <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(10,10,13,0.92) 0%, transparent 60%)' }} />
                       {worker.totalProfit > 0 && <div className="absolute top-2 left-2 neon-dot neon-pulse" />}
                     </div>
-                  ) : (
-                    /* `pr-11` (44px) clears the 40px-wide edit button box above.
-                       Without it the "has revenue" dot landed at 16px from the
-                       right — entirely underneath that opaque button. */
-                    <div className="p-4 pb-0 pr-11 flex items-start justify-between">
-                      <div className="text-3xl">{worker.emoji}</div>
-                      {worker.totalProfit > 0 && <div className="neon-dot neon-pulse" />}
-                    </div>
                   )}
-                  <div className="p-3 pt-2">
-                    <p className="font-semibold text-text truncate text-sm">{worker.name}</p>
+                  <div className={worker.avatarUrl ? 'p-3 pt-2' : 'p-3'}>
+                    <div className={`flex items-center gap-1.5 ${worker.avatarUrl ? '' : 'min-h-6 pr-8'}`}>
+                      <p className="min-w-0 truncate text-sm font-semibold text-text">{worker.name}</p>
+                      <WorkerRankBadge totalUah={uah} />
+                    </div>
                     {worker.totalProfit > 0 ? (
                       <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <p className="text-sm font-bold tabular-nums" style={{ color: '#f5efe2' }}>{fmtUsd(usd)}</p>
+                        <p className="flex items-center gap-1.5 text-sm font-bold tabular-nums text-text">
+                          {!worker.avatarUrl && <span className="neon-dot neon-pulse shrink-0" />}
+                          {fmtUsd(usd)}
+                        </p>
                         <p className="text-text-muted text-[11px] tabular-nums truncate">{fmtUah(uah)}</p>
                       </div>
                     ) : (
@@ -210,8 +210,6 @@ export default function Workers() {
           })}
         </div>
       )}
-
-      <DesignCovers />
 
       {/* Edit avatar sheet */}
       <BottomSheet
@@ -252,15 +250,6 @@ export default function Workers() {
           </button>
         }
       >
-        {/* Grid, not wrap — ten 40px pills overflow a 360px sheet. */}
-        <div className="grid grid-cols-5 gap-2 mb-4">
-          {WORKER_EMOJIS.map(e => (
-            <button key={e} onClick={() => setEmoji(e)}
-              className={`h-11 rounded-xl text-xl flex items-center justify-center transition-all ${emoji === e ? 'btn-gradient scale-105 shadow-glow-sm' : 'glass-light hover:border-accent/30'}`}>
-              {e}
-            </button>
-          ))}
-        </div>
         <input autoFocus type="text" value={name} onChange={e => setName(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && handleAdd()}
           placeholder={t('workers_name_placeholder')}

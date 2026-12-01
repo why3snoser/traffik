@@ -6,8 +6,8 @@ import { useMemo, useState } from 'react'
 import { INTL_LOCALE, useLang, useProfitLabels, useT } from '@/i18n'
 import WorkerTimer from '@/components/WorkerTimer'
 import { WorkerProfitCard } from '@/components/WorkerProfitCard'
+import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { BottomSheet } from '@/components/BottomSheet'
-import { WORKER_EMOJIS } from '@/lib/emoji'
 import { startOf } from '@/lib/dates'
 
 export default function WorkerDetail() {
@@ -23,7 +23,6 @@ export default function WorkerDetail() {
      would widen an existing hook-order violation. */
   const [editOpen, setEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
-  const [editEmoji, setEditEmoji] = useState('👤')
   const [editAvatar, setEditAvatar] = useState('')
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
 
@@ -71,7 +70,6 @@ export default function WorkerDetail() {
           <button
             onClick={() => {
               setEditName(worker.name)
-              setEditEmoji(worker.emoji)
               setEditAvatar(profile.workerAvatars?.[worker.id] ?? '')
               setEditOpen(true)
             }}
@@ -89,9 +87,14 @@ export default function WorkerDetail() {
             clipped by `#root { overflow-x: clip }`. This is the worker's own page,
             so the name wraps rather than truncating — there is vertical room. */}
         <div className="flex items-center gap-4 mb-5">
-          <div className="w-16 h-16 flex-shrink-0 rounded-2xl bg-card border border-border flex items-center justify-center text-3xl">{worker.emoji}</div>
+          {worker.avatarUrl && (
+            <img src={worker.avatarUrl} alt="" className="size-16 shrink-0 rounded-2xl border border-border bg-card object-cover" />
+          )}
           <div className="min-w-0 flex-1">
-            <h1 className="design-heading text-2xl font-bold text-text break-words tracking-tight">{worker.name}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="design-heading min-w-0 break-words text-2xl font-bold text-text tracking-tight">{worker.name}</h1>
+              <WorkerRankBadge totalUah={usdToUah(rubToUsd(worker.totalProfit, r2u), u2ua)} size={20} />
+            </div>
             <p className="text-text-muted text-sm">{t('worker_anketas')(myAnketas.length)}</p>
           </div>
         </div>
@@ -214,7 +217,7 @@ export default function WorkerDetail() {
           <button
             onClick={async () => {
               if (!editName.trim()) return
-              await updateWorker(worker.id, { name: editName.trim(), emoji: editEmoji })
+              await updateWorker(worker.id, { name: editName.trim() })
               await setWorkerAvatar(worker.id, editAvatar.trim())
               setEditOpen(false)
             }}
@@ -224,15 +227,6 @@ export default function WorkerDetail() {
           </button>
         }
       >
-        {/* Grid, not wrap — ten 40px pills overflow a 360px sheet. */}
-        <div className="grid grid-cols-5 gap-2 mb-4">
-          {WORKER_EMOJIS.map(e => (
-            <button key={e} onClick={() => setEditEmoji(e)}
-              className={`h-11 rounded-xl text-xl flex items-center justify-center transition-all ${editEmoji === e ? 'btn-gradient scale-105 shadow-glow-sm' : 'glass-light hover:border-accent/30'}`}>
-              {e}
-            </button>
-          ))}
-        </div>
         <input type="text" value={editName} onChange={e => setEditName(e.target.value)}
           placeholder={t('workers_name_placeholder')}
           className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors mb-3" />

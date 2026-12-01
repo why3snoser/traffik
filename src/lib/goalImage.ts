@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import type { Goal, GoalVariant } from '@/types'
 
 /**
  * Shared layout rules for goal artwork.
@@ -48,6 +49,77 @@ export const GOAL_FRAME_SHOWCASE = 'w-[min(28.125rem,max(42vmin,62vw),46vh)] asp
 export const GOAL_FRAME_PHOTO_CARD = 'w-[clamp(7.5rem,28vw,12.5rem)] aspect-[4/5]'
 /** Taller than it is wide, so the height cap does the work on short screens. */
 export const GOAL_FRAME_PHOTO_SHOWCASE = 'w-[min(22rem,max(36vmin,56vw),38vh)] aspect-[4/5]'
+export const GOAL_FRAME_PORTRAIT_SHOWCASE = 'w-[min(22rem,68vw,40svh)] aspect-[4/5]'
+
+export const BUSINKA_GOAL_ID = 'goal-angelina'
+export const BUSINKA_GOAL_TITLE = 'Бусінка'
+
+export const ANGELINA_PHOTOS = {
+  portrait: '/goals/angelina.png?v=1',
+  closeUp: 'https://i.ibb.co/1G0Kr3Gq/photo-2026-04-23-03-03-04.jpg',
+  sunset: '/goals/angelina-photo-1.jpg',
+  withCat: '/goals/angelina-photo-3.jpg',
+  videoPoster: '/goals/angelina-video-poster.jpg',
+}
+
+const portraitStyles = new Map<string, CSSProperties>([
+  [ANGELINA_PHOTOS.portrait, {
+    objectPosition: '50% 35%',
+    filter: 'brightness(1.09)',
+    maskImage: 'linear-gradient(#000 82%, rgba(0,0,0,0.4))',
+  }],
+  [ANGELINA_PHOTOS.sunset, {
+    objectPosition: 'right top',
+    transform: 'scale(1.24)',
+    transformOrigin: 'right 52%',
+  }],
+  [ANGELINA_PHOTOS.closeUp, {
+    objectPosition: 'right top',
+    transform: 'scale(1.16)',
+    transformOrigin: 'right 12%',
+    filter: 'brightness(1.18)',
+  }],
+  [ANGELINA_PHOTOS.withCat, { objectPosition: 'center top' }],
+  [ANGELINA_PHOTOS.videoPoster, { objectPosition: '34% center' }],
+])
+
+/** Match the saved source so old goals use the same crop as newly seeded ones. */
+export function goalPortraitStyle(image?: string): CSSProperties | undefined {
+  return image ? portraitStyles.get(image) : undefined
+}
+
+const angelinaMedia: Pick<GoalVariant, 'id' | 'label' | 'image' | 'video'>[] = [
+  { id: 'angelina-photo-1', label: 'Фото 1', image: ANGELINA_PHOTOS.sunset },
+  { id: 'angelina-photo-2', label: 'Фото 2', image: ANGELINA_PHOTOS.closeUp },
+  { id: 'angelina-photo-3', label: 'Фото 3', image: ANGELINA_PHOTOS.withCat },
+  { id: 'angelina-video', label: 'Відео', image: ANGELINA_PHOTOS.videoPoster, video: '/goals/angelina-video.mp4' },
+]
+
+export function getGoalMedia(goal?: Goal): { imageUrl?: string; variants: GoalVariant[] } {
+  const saved = goal?.variants ?? []
+  if (goal?.id !== BUSINKA_GOAL_ID || goal.imageUrl !== ANGELINA_PHOTOS.portrait) {
+    return { imageUrl: goal?.imageUrl, variants: saved }
+  }
+
+  // These files ship with this frontend, so leave the saved profile's URLs alone.
+  const variants = saved.map(variant => variant.image === ANGELINA_PHOTOS.portrait
+    ? { ...variant, image: ANGELINA_PHOTOS.sunset }
+    : variant
+  )
+  const media = angelinaMedia.map(item => {
+    const original = variants.find(variant => variant.image === item.image)
+    return original ?? {
+      ...item,
+      title: goal.title,
+      description: goal.description ?? '',
+      color: goal.color,
+    }
+  })
+  return {
+    imageUrl: ANGELINA_PHOTOS.sunset,
+    variants: [...media, ...variants.filter(variant => !media.some(item => item.image === variant.image))],
+  }
+}
 
 /**
  * Default scale per frame. A goal that sets its own `imageScale` keeps it; the

@@ -7,6 +7,7 @@ import { INTL_LOCALE, useLang, useProfitLabels, useT } from '@/i18n'
 import { CARD, CARD_LAST4 } from '@/lib/card'
 import { TYPE_META } from '@/components/ProfitCard'
 import { VisaLogo } from '@/components/VisaLogo'
+import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 
 /**
  * Transaction history as a day-grouped row list that expands into a
@@ -37,6 +38,7 @@ const REFUND_TYPES = new Set<string>(['vozvrat', 'vozvrat_yurist'])
 type Row = {
   entry: ProfitEntry
   worker?: Worker
+  workerTotalUah: number
   usd: number
   uah: number
   date: string
@@ -50,11 +52,11 @@ type DayGroup = {
   rows: Row[]
 }
 
-/* Member avatar (photo or emoji) with a small operation-type badge in the
+/* Member avatar (photo or rank) with a small operation-type badge in the
    corner; falls back to the bare type icon when the entry has no member. */
 function TxAvatar({ row, size, layoutId }: { row: Row; size: 'sm' | 'lg'; layoutId: string }) {
   const { Icon, color, glow } = TYPE_META[row.entry.type] ?? TYPE_META.oplata
-  const box = size === 'lg' ? 'h-12 w-12 text-xl' : 'h-10 w-10 text-lg'
+  const box = size === 'lg' ? 'h-12 w-12' : 'h-10 w-10'
   return (
     <motion.div layoutId={layoutId} className="relative flex-shrink-0" transition={{ duration: 0.45 }}>
       <div className={`flex ${box} items-center justify-center overflow-hidden rounded-full border border-white/10 bg-accent/10`}>
@@ -66,7 +68,7 @@ function TxAvatar({ row, size, layoutId }: { row: Row; size: 'sm' | 'lg'; layout
             style={{ filter: 'brightness(0.85) saturate(0.7)' }}
           />
         ) : row.worker ? (
-          <span className="leading-none">{row.worker.emoji}</span>
+          <WorkerRankBadge totalUah={row.workerTotalUah} size={size === 'lg' ? 22 : 18} />
         ) : (
           <Icon size={size === 'lg' ? 20 : 16} style={{ color }} />
         )}
@@ -99,9 +101,11 @@ export function TransactionList({
       entries.map(e => {
         const d = new Date(e.createdAt)
         const usd = rubToUsd(e.myShare, r2u)
+        const worker = workerMap.get(e.workerId)
         return {
           entry: e,
-          worker: workerMap.get(e.workerId),
+          worker,
+          workerTotalUah: usdToUah(rubToUsd(worker?.totalProfit ?? 0, r2u), u2ua),
           usd,
           uah: usdToUah(usd, u2ua),
           date: d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),

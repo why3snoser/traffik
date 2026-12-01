@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Edit3, Trash2, Phone, Key, Tag, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash } from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, MapPin, LayoutList, LayoutGrid, Check, type LucideIcon } from 'lucide-react'
 import { useStore } from '@/store'
 import { AppleIdEntry } from '@/types'
 import { useEffect, useRef, useState, useMemo } from 'react'
@@ -8,19 +8,58 @@ import PhotoLightbox from '@/components/PhotoLightbox'
 import { BottomSheet } from '@/components/BottomSheet'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
 
+type CopyStatus = 'copied' | 'failed'
+const DETAIL_COLUMN = 'w-full max-w-[44rem]'
+
+function LocationCopyRow({ label, value, icon: Icon, status, onCopy, truncate, compact }: {
+  label: string
+  value: string
+  icon: LucideIcon
+  status?: CopyStatus
+  onCopy: (value: string) => void
+  truncate?: boolean
+  compact?: boolean
+}) {
+  const t = useT()
+  const feedback = status === 'copied' ? t('locations_copied') : status === 'failed' ? t('locations_copy_failed') : t('locations_copy')
+
+  return (
+    <button
+      type="button"
+      aria-label={`${t('locations_copy')} ${label}`}
+      onClick={() => onCopy(value)}
+      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-bg/60 px-2.5 text-left transition-colors hover:border-accent/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:gap-3 sm:px-3 ${compact ? 'min-h-[3.25rem] py-1.5 sm:min-h-12' : 'min-h-14 py-2'}`}
+    >
+      <Icon size={15} className="text-text-muted" aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="block text-[11px] font-medium text-text-muted">{label}</span>
+        <span className={`block font-mono text-base text-text sm:text-sm ${truncate ? 'truncate' : '[overflow-wrap:anywhere]'}`}>{value}</span>
+      </span>
+      <span
+        aria-live="polite"
+        className={`rounded-md bg-accent/[0.07] px-1.5 py-1 text-[11px] font-medium ${status === 'copied' ? 'text-success' : status === 'failed' ? 'text-danger' : 'text-accent-light'}`}
+      >
+        {feedback}
+      </span>
+    </button>
+  )
+}
+
 export default function AnketaDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const t = useT()
-  const { anketas, deleteAnketa, assignVkToAnketa, setVkForCity, removeVkFromCity, profile, setAppleIdForCity, removeAppleIdFromCity, importAppleIds, setEmailForCity, removeEmailFromCity, loadAnketaMedia, addAnketaPhotos, removeAnketaPhoto, setAnketaVideo, removeAnketaVideo } = useStore()
-  const [copied, setCopied] = useState<string | null>(null)
+  const { anketas, deleteAnketa, assignVkToAnketa, setVkForCity, removeVkFromCity, profile, setAppleIdForCity, removeAppleIdFromCity, importAppleIds, loadAnketaMedia, addAnketaPhotos, removeAnketaPhoto, setAnketaVideo, removeAnketaVideo } = useStore()
+  const [locationLayout, setLocationLayout] = useState<'list' | 'grid'>('list')
+  const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
+  const copyTimer = useRef<number>()
+  const copyRequest = useRef(0)
+  const copied = copyFeedback?.status === 'copied' ? copyFeedback.key : null
   const [showVkImport, setShowVkImport] = useState(false)
   const [vkRaw, setVkRaw] = useState('')
   const [vkMsg, setVkMsg] = useState('')
   const [manualCityId, setManualCityId] = useState<string | null>(null)
   const [manualVkText, setManualVkText] = useState('')
-  const [emailCityId, setEmailCityId] = useState<string | null>(null)
-  const [emailText, setEmailText] = useState('')
   const [showPremiumModal, setShowPremiumModal] = useState(false)
   const [selectedCityIdForPremium, setSelectedCityIdForPremium] = useState<string | null>(null)
   const [premImportText, setPremImportText] = useState('')
@@ -37,6 +76,17 @@ export default function AnketaDetail() {
     if (id) loadAnketaMedia(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
+
+  useEffect(() => () => {
+    copyRequest.current++
+    window.clearTimeout(copyTimer.current)
+  }, [])
+
+  const occupiedAppleEmails = useMemo(() => {
+    const emails = new Set<string>()
+    anketas.forEach(a => a.cities.forEach(c => { if (c.appleId?.email) emails.add(c.appleId.email) }))
+    return emails
+  }, [anketas])
 
   const anketa = anketas.find(a => a.id === id)
   if (!anketa) return <div className="p-8 text-text-muted">{t('not_found')}</div>
@@ -74,11 +124,21 @@ export default function AnketaDetail() {
 
   const videoSrc = anketa.videos?.[0]
 
-  const copy = (text: string, key: string) => {
-    navigator.clipboard.writeText(text)
-    setCopied(key)
-    setTimeout(() => setCopied(null), 1500)
+  const copy = async (text: string, key: string) => {
+    const request = ++copyRequest.current
+    let status: CopyStatus = 'copied'
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      status = 'failed'
+    }
+    if (request !== copyRequest.current) return
+    window.clearTimeout(copyTimer.current)
+    setCopyFeedback({ key, status })
+    copyTimer.current = window.setTimeout(() => setCopyFeedback(null), 1600)
   }
+
+  const copyStatus = (key: string) => copyFeedback?.key === key ? copyFeedback.status : undefined
 
   const handleDelete = () => {
     if (confirm(t('delete_anketa_confirm')(anketa.name))) {
@@ -102,14 +162,6 @@ export default function AnketaDetail() {
     setManualVkText('')
   }
 
-  const handleSetEmail = async (cityId: string) => {
-    const email = emailText.trim()
-    if (!email) return
-    await setEmailForCity(anketa.id, cityId, email)
-    setEmailCityId(null)
-    setEmailText('')
-  }
-
   const handleInstallPremium = async (appleId: AppleIdEntry) => {
     if (!selectedCityIdForPremium) return
     await setAppleIdForCity(anketa.id, selectedCityIdForPremium, appleId)
@@ -126,18 +178,12 @@ export default function AnketaDetail() {
   }
 
   const citiesWithVk = anketa.cities.filter(c => c.vk).length
-
-  // Emails currently bound to any city — these accounts are "busy"
-  const occupiedAppleEmails = useMemo(() => {
-    const set = new Set<string>()
-    anketas.forEach(a => a.cities.forEach(c => { if (c.appleId?.email) set.add(c.appleId.email) }))
-    return set
-  }, [anketas])
+  const isLocationGrid = locationLayout === 'grid'
 
   return (
-    <div className="pb-28 md:pb-8 w-full max-w-3xl mx-auto md:px-8">
+    <div className="w-full pb-28 md:px-8 md:pb-8">
       {/* Header */}
-      <div className="px-4 md:px-0 pt-6 mb-5">
+      <div className={`mx-auto mb-5 px-4 pt-6 md:px-0 ${DETAIL_COLUMN}`}>
         <div className="flex items-center gap-3 mb-5">
           <button onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-white/15">
             <ArrowLeft size={18} />
@@ -185,11 +231,11 @@ export default function AnketaDetail() {
         </div>
       </div>
 
-      <div className="px-4 md:px-0 flex flex-col gap-4">
+      <div className="flex flex-col items-center gap-4 px-4 md:px-0">
         {/* VK assign button */}
         <button
           onClick={() => setShowVkImport(true)}
-          className="w-full flex items-center justify-between bg-card border border-border rounded-2xl px-4 py-3"
+          className={`flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 ${DETAIL_COLUMN}`}
         >
           <div className="flex items-center gap-2.5">
             <ClipboardList size={16} className="text-accent-light" />
@@ -202,240 +248,201 @@ export default function AnketaDetail() {
 
         {/* Cities */}
         {anketa.cities.length > 0 && (
-          <div>
-            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3 px-1">{t('cities_header')}</h3>
-            <div className="flex flex-col gap-2">
-              {anketa.cities.map((city, i) => (
-                <div key={city.id} className="bg-card border border-border rounded-2xl overflow-hidden">
-                  {/* City header */}
-                  <button
-                    onClick={() => copy(city.city, `city-${city.id}`)}
-                    className={`w-full flex items-center gap-2.5 px-4 py-3 border-b border-border text-left ${city.status === 'blocked' ? 'opacity-60' : ''}`}
-                  >
-                    <span className="text-text-muted text-sm font-mono">{i + 1}</span>
-                    <span className="font-semibold text-text flex-1">{city.city}</span>
-                    <span className="text-xs text-text-muted">{copied === `city-${city.id}` ? '✓' : ''}</span>
-                    {city.status === 'blocked'
-                      ? <WifiOff size={14} className="text-danger" />
-                      : <Wifi size={14} className="text-success" />
-                    }
-                  </button>
-
-                  {/* VK account */}
-                  {city.vk ? (
-                    <div className="px-4 py-3 flex flex-col gap-2">
-                      <button
-                        onClick={() => copy(city.vk!.login, `login-${city.id}`)}
-                        className="flex items-center gap-2.5 bg-bg rounded-xl px-3 py-2.5 text-left group"
-                      >
-                        <Phone size={12} className="text-text-muted flex-shrink-0" />
-                        <span className="text-sm text-text font-mono flex-1">{city.vk.login}</span>
-                        <span className="text-xs text-text-muted group-active:text-success">
-                          {copied === `login-${city.id}` ? '✓' : 'copy'}
-                        </span>
-                      </button>
-                      <button
-                        onClick={() => copy(city.vk!.password, `pass-${city.id}`)}
-                        className="flex items-center gap-2.5 bg-bg rounded-xl px-3 py-2.5 text-left group"
-                      >
-                        <Key size={12} className="text-text-muted flex-shrink-0" />
-                        <span className="text-sm text-text font-mono flex-1 break-all">{city.vk.password}</span>
-                        <span className="text-xs text-text-muted group-active:text-success">
-                          {copied === `pass-${city.id}` ? '✓' : 'copy'}
-                        </span>
-                      </button>
-                      {city.vk!.userAgent && (
-                        <button
-                          onClick={() => copy(city.vk!.userAgent!, `ua-${city.id}`)}
-                          className="flex items-center gap-2.5 bg-bg rounded-xl px-3 py-2.5 text-left group"
-                        >
-                          <Monitor size={12} className="text-text-muted flex-shrink-0" />
-                          <span className="text-xs text-text-muted font-mono flex-1 truncate">{city.vk!.userAgent}</span>
-                          <span className="text-xs text-text-muted group-active:text-success">
-                            {copied === `ua-${city.id}` ? '✓' : 'copy'}
-                          </span>
-                        </button>
-                      )}
-                      <button
-                        onClick={() => removeVkFromCity(anketa.id, city.id)}
-                        className="text-xs text-danger text-right"
-                      >
-                        {t('vk_detach')}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="px-4 py-3 flex flex-col gap-2">
-                      {manualCityId === city.id ? (
-                        <>
-                          <textarea
-                            autoFocus
-                            value={manualVkText}
-                            onChange={e => setManualVkText(e.target.value)}
-                            placeholder={"48699529403\nWplYqoE56WfNii5N"}
-                            rows={2}
-                            className="w-full bg-bg border border-border rounded-xl px-3 py-2 text-text text-xs font-mono placeholder:text-text-muted focus:outline-none focus:border-accent resize-none"
-                          />
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleManualVk(city.id)}
-                              disabled={manualVkText.trim().split('\n').filter(Boolean).length < 2}
-                              className="flex-1 bg-accent rounded-xl py-2 text-bg text-xs font-semibold disabled:opacity-40"
-                            >
-                              {t('vk_attach_btn')}
-                            </button>
-                            <button
-                              onClick={() => { setManualCityId(null); setManualVkText('') }}
-                              className="px-3 py-2 text-text-muted text-xs"
-                            >
-                              {t('cancel')}
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <Tag size={12} className="text-text-muted" />
-                            <span className="text-xs text-text-muted">{t('vk_not_assigned')}</span>
-                          </div>
-                          <button
-                            onClick={() => { setManualCityId(city.id); setManualVkText('') }}
-                            className="text-xs text-accent-light font-medium"
-                          >
-                            {t('vk_manual')}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Email binding */}
-                  <div className="px-4 py-3 border-t border-border">
-                    {city.email ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => copy(city.email!, `email-${city.id}`)}
-                          className="flex items-center gap-2 bg-bg rounded-xl px-3 py-2.5 text-left flex-1 min-w-0 group"
-                        >
-                          <Mail size={12} className="text-accent-light flex-shrink-0" />
-                          <span className="text-sm text-text font-mono flex-1 truncate">{city.email}</span>
-                          <span className="text-xs text-text-muted group-active:text-success">
-                            {copied === `email-${city.id}` ? '✓' : 'copy'}
-                          </span>
-                        </button>
-                        <button
-                          onClick={() => removeEmailFromCity(anketa.id, city.id)}
-                          className="text-xs text-danger text-right flex-shrink-0"
-                        >
-                          {t('vk_detach')}
-                        </button>
-                      </div>
-                    ) : emailCityId === city.id ? (
-                      <div className="flex gap-2">
-                        <input
-                          autoFocus
-                          value={emailText}
-                          onChange={e => setEmailText(e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') handleSetEmail(city.id) }}
-                          placeholder="Enter email"
-                          inputMode="email"
-                          className="flex-1 bg-bg border border-border rounded-xl px-3 py-2 text-text text-xs font-mono placeholder:text-text-muted focus:outline-none focus:border-accent min-w-0"
-                        />
-                        <button
-                          onClick={() => handleSetEmail(city.id)}
-                          disabled={!emailText.trim()}
-                          className="flex-shrink-0 bg-accent rounded-xl px-3 py-2 text-bg text-xs font-semibold disabled:opacity-40"
-                        >
-                          {t('vk_attach_btn')}
-                        </button>
-                        <button
-                          onClick={() => { setEmailCityId(null); setEmailText('') }}
-                          className="flex-shrink-0 px-1 py-2 text-text-muted text-xs"
-                        >
-                          {t('cancel')}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => { setEmailCityId(city.id); setEmailText('') }}
-                        className="w-full flex items-center justify-center gap-2 text-xs text-accent-light font-medium"
-                      >
-                        <Mail size={12} />
-                        {t('vk_attach_btn')} email
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Apple ID Premium */}
-                  <div className="px-4 py-3 border-t border-border">
-                    {city.appleId ? (
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Gift size={12} className="text-accent-light" />
-                            <span className="text-[10px] font-bold uppercase tracking-wide text-accent-light">{t('subscription_attached')}</span>
-                          </div>
-                          <button
-                            onClick={() => removeAppleIdFromCity(anketa.id, city.id)}
-                            className="text-xs text-danger text-right"
-                          >
-                            Remove subscription
-                          </button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            onClick={() => copy(city.appleId!.email, `be-${city.id}`)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-bg border border-border text-[10px] font-mono text-text"
-                          >
-                            {city.appleId.email}
-                            {copied === `be-${city.id}` && <span className="text-success">✓</span>}
-                          </button>
-                          <button
-                            onClick={() => copy(city.appleId!.password, `bp-${city.id}`)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-bg border border-border text-[10px] font-mono text-text-muted"
-                          >
-                            <Key size={11} /> {city.appleId.password}
-                            {copied === `bp-${city.id}` && <span className="text-success">✓</span>}
-                          </button>
-                          {city.appleId.mailPassword && (
-                            <button
-                              onClick={() => copy(city.appleId!.mailPassword!, `bmp-${city.id}`)}
-                              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-bg border border-border text-[10px] font-mono text-text-muted"
-                            >
-                              <Mail size={11} /> {city.appleId.mailPassword}
-                              {copied === `bmp-${city.id}` && <span className="text-success">✓</span>}
-                            </button>
-                          )}
-                          {city.appleId.smsLink && (
-                            <a
-                              href={city.appleId.smsLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-accent/10 border border-accent/20 text-[10px] font-medium text-accent-light"
-                            >
-                              <Link2 size={11} /> Get code
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => { setSelectedCityIdForPremium(city.id); setShowPremiumModal(true) }}
-                        className="w-full flex items-center justify-center gap-2 text-xs text-accent-light font-medium"
-                      >
-                        <Gift size={12} />
-                        Add subscription
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+          <section className={`${DETAIL_COLUMN} ${isLocationGrid ? 'lg:max-w-none' : ''}`}>
+            <div className="mb-3 flex items-center justify-between gap-3 px-1">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">{t('cities_header')}</h3>
+              <div role="group" aria-label={t('cities_header')} className="hidden items-center gap-1 rounded-xl border border-border bg-card p-1 lg:inline-flex">
+                <button
+                  type="button"
+                  aria-pressed={locationLayout === 'list'}
+                  onClick={() => setLocationLayout('list')}
+                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${locationLayout === 'list' ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
+                >
+                  <LayoutList size={14} aria-hidden="true" />
+                  {t('locations_list')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isLocationGrid}
+                  onClick={() => setLocationLayout('grid')}
+                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${isLocationGrid ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
+                >
+                  <LayoutGrid size={14} aria-hidden="true" />
+                  {t('locations_grid')}
+                </button>
+              </div>
             </div>
-          </div>
+            <div className={`grid gap-3 ${isLocationGrid ? 'lg:auto-rows-fr lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
+              {anketa.cities.map(city => {
+                const { vk, appleId } = city
+                const blocked = city.status === 'blocked'
+                return (
+                  <article key={city.id} className={`min-w-0 overflow-hidden rounded-[20px] border border-border bg-card ${isLocationGrid ? 'lg:flex lg:flex-col' : ''}`}>
+                    <button
+                      type="button"
+                      title={city.city}
+                      onClick={() => copy(city.city, `city-${city.id}`)}
+                      className={`grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 border-b border-border bg-accent/[0.045] px-3 py-3 text-left transition-colors hover:bg-accent/[0.08] sm:px-4 ${isLocationGrid ? 'lg:h-[4.375rem] lg:shrink-0 lg:items-center' : ''}`}
+                    >
+                      <span className="grid size-9 place-items-center rounded-xl border border-accent/15 bg-accent/[0.08] text-accent-light">
+                        <MapPin size={17} aria-hidden="true" />
+                      </span>
+                      <span className={`min-w-0 pt-1.5 text-base font-semibold leading-snug text-text [overflow-wrap:anywhere] ${isLocationGrid ? 'lg:line-clamp-2 lg:pt-0' : ''}`}>
+                        {city.city}
+                      </span>
+                      <span className={`flex items-center pt-2.5 ${isLocationGrid ? 'lg:pt-0' : ''}`} aria-hidden="true">
+                        {copied === `city-${city.id}` ? (
+                          <Check size={16} className="text-success" />
+                        ) : blocked ? (
+                          <WifiOff size={15} className="text-danger" />
+                        ) : (
+                          <Wifi size={15} className="text-success" />
+                        )}
+                      </span>
+                    </button>
+
+                    <div className={`grid gap-3 p-3 sm:p-4 ${isLocationGrid ? 'lg:flex lg:flex-1 lg:flex-col' : ''}`}>
+                      <section className="min-w-0 rounded-2xl border border-border bg-black/20 p-2.5 sm:p-3">
+                        <h4 className="mb-2 flex items-center gap-2 px-0.5 text-xs font-semibold text-text">
+                          <Link2 size={14} className="text-text-muted" aria-hidden="true" />
+                          {t('locations_linked_data')}
+                        </h4>
+                        {vk ? (
+                          <>
+                            <div className="grid gap-2">
+                              <LocationCopyRow
+                                label={t('locations_login')} value={vk.login} icon={Phone}
+                                status={copyStatus(`login-${city.id}`)} onCopy={value => copy(value, `login-${city.id}`)}
+                              />
+                              <LocationCopyRow
+                                label={t('apple_password')} value={vk.password} icon={Key}
+                                status={copyStatus(`pass-${city.id}`)} onCopy={value => copy(value, `pass-${city.id}`)}
+                              />
+                              {vk.userAgent && (
+                                <LocationCopyRow
+                                  label="User agent" value={vk.userAgent} icon={Monitor} truncate
+                                  status={copyStatus(`ua-${city.id}`)} onCopy={value => copy(value, `ua-${city.id}`)}
+                                />
+                              )}
+                            </div>
+                            <div className="mt-1 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => removeVkFromCity(anketa.id, city.id)}
+                                className="min-h-11 px-2 text-xs text-danger hover:text-red-300"
+                              >
+                                {t('vk_detach')}
+                              </button>
+                            </div>
+                          </>
+                        ) : manualCityId === city.id ? (
+                          <div className="grid gap-2">
+                            <textarea
+                              autoFocus
+                              value={manualVkText}
+                              onChange={e => setManualVkText(e.target.value)}
+                              placeholder={`${t('locations_login')}\n${t('apple_password')}`}
+                              rows={2}
+                              className="w-full resize-none rounded-xl border border-border bg-bg px-3 py-2 font-mono text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleManualVk(city.id)}
+                                disabled={manualVkText.trim().split('\n').filter(line => line.trim()).length < 2}
+                                className="min-h-11 flex-1 rounded-xl bg-accent py-2 text-xs font-semibold text-bg disabled:opacity-40"
+                              >
+                                {t('vk_attach_btn')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setManualCityId(null); setManualVkText('') }}
+                                className="min-h-11 px-2.5 text-xs text-text-muted"
+                              >
+                                {t('cancel')}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-x-2">
+                            <span className="text-xs text-text-muted">{t('vk_not_assigned')}</span>
+                            <button
+                              type="button"
+                              onClick={() => { setManualCityId(city.id); setManualVkText('') }}
+                              className="min-h-11 text-xs font-medium text-accent-light"
+                            >
+                              {t('vk_manual')}
+                            </button>
+                          </div>
+                        )}
+                      </section>
+
+                      <section className={`min-w-0 rounded-2xl border border-accent/15 bg-accent/[0.035] p-2.5 ${isLocationGrid ? 'lg:mt-auto' : ''}`}>
+                        {appleId ? (
+                          <>
+                            <h4 className="mb-1.5 flex items-center gap-2 px-0.5 text-xs font-semibold text-accent-light">
+                              <Gift size={14} aria-hidden="true" />
+                              {t('subscription_attached')}
+                            </h4>
+                            <div className="grid gap-1.5">
+                              <LocationCopyRow
+                                label="Email" value={appleId.email} icon={Mail} compact
+                                status={copyStatus(`be-${city.id}`)} onCopy={value => copy(value, `be-${city.id}`)}
+                              />
+                              <LocationCopyRow
+                                label={t('apple_password')} value={appleId.password} icon={Key} compact
+                                status={copyStatus(`bp-${city.id}`)} onCopy={value => copy(value, `bp-${city.id}`)}
+                              />
+                              {appleId.mailPassword && (
+                                <LocationCopyRow
+                                  label={t('subscription_mail_password')} value={appleId.mailPassword} icon={Mail} compact
+                                  status={copyStatus(`bmp-${city.id}`)} onCopy={value => copy(value, `bmp-${city.id}`)}
+                                />
+                              )}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                              {appleId.smsLink && (
+                                <a
+                                  href={appleId.smsLink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-3 py-1.5 text-center text-xs font-semibold text-bg transition-colors hover:bg-accent-light sm:min-h-10"
+                                >
+                                  <Link2 size={14} aria-hidden="true" />
+                                  {t('subscription_code')}
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => removeAppleIdFromCity(anketa.id, city.id)}
+                                className="min-h-11 rounded-xl px-2 text-xs text-danger hover:text-red-300 sm:min-h-10"
+                              >
+                                {t('subscription_remove')}
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { setSelectedCityIdForPremium(city.id); setShowPremiumModal(true) }}
+                            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light ${isLocationGrid ? 'lg:min-h-10' : ''}`}
+                          >
+                            <Gift size={14} aria-hidden="true" />
+                            {t('subscription_add')}
+                          </button>
+                        )}
+                      </section>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
         )}
 
         {/* Birth dates */}
         {anketa.birthDates.length > 0 && (
-          <div>
+          <div className={DETAIL_COLUMN}>
             <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3 px-1">{t('dates_header')}</h3>
             <div className="bg-card border border-border rounded-2xl p-4 flex flex-wrap gap-2">
               {anketa.birthDates.map(d => (
@@ -455,7 +462,7 @@ export default function AnketaDetail() {
 
         {/* Notes */}
         {anketa.notes && (
-          <div>
+          <div className={DETAIL_COLUMN}>
             <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3 px-1">{t('notes_header')}</h3>
             <div className="bg-card border border-border rounded-2xl p-4">
               <p className="text-text text-sm whitespace-pre-wrap">{anketa.notes}</p>
@@ -464,7 +471,7 @@ export default function AnketaDetail() {
         )}
 
         {/* Photos */}
-        <div>
+        <div className={DETAIL_COLUMN}>
           <div className="flex items-center justify-between mb-3 px-1">
             <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{t('photos_header')}</h3>
             {anketa.photos.length > 0 && (
@@ -505,7 +512,7 @@ export default function AnketaDetail() {
         </div>
 
         {/* Verification video */}
-        <div>
+        <div className={DETAIL_COLUMN}>
           <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3 px-1">{t('video_header')}</h3>
 
           {videoSrc ? (

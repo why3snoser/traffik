@@ -15,7 +15,7 @@ import ProfitForm from '@/pages/ProfitForm'
 import Profile from '@/pages/Profile'
 import Stats from '@/pages/Stats'
 import { useStore } from '@/store'
-import { startUsageTracking } from '@/lib/usage'
+import { startUsageTracking, stopUsageTracking } from '@/lib/usage'
 
 export default function App() {
   /* Selectors, not a bare `useStore()`. Subscribing to the whole store re-rendered
@@ -28,6 +28,7 @@ export default function App() {
   useEffect(() => {
     initialize()
     startUsageTracking()
+    return stopUsageTracking
   }, [])
 
   if (!initialized) {

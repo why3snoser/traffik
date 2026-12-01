@@ -49,12 +49,13 @@ export function ScreenTimeCard() {
   const currentHour = new Date().getHours()
   const empty = totalMs <= 0
 
-  const fmtDur = (ms: number) => {
+  const fmtDur = (ms: number, showSeconds = false) => {
     const h = Math.floor(ms / 3600000)
     const m = Math.floor((ms % 3600000) / 60000)
-    if (h > 0) return t('dur_hm')(h, m)
-    if (m > 0) return t('dur_m')(m)
-    return t('dur_s')(Math.floor(ms / 1000))
+    const seconds = t('dur_s')(Math.floor((ms % 60000) / 1000))
+    if (h === 0 && m === 0) return seconds
+    const minutes = h > 0 ? t('dur_hm')(h, m) : t('dur_m')(m)
+    return showSeconds ? `${minutes} ${seconds}` : minutes
   }
 
   return (
@@ -70,6 +71,7 @@ export function ScreenTimeCard() {
             <button
               key={r.id}
               onClick={() => setRange(r.id)}
+              aria-pressed={range === r.id}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
                 range === r.id ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
               }`}
@@ -85,7 +87,7 @@ export function ScreenTimeCard() {
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2 mb-3">
             <span className="text-3xl font-bold text-white tabular-nums">
-              {loading && empty ? '—' : fmtDur(totalMs)}
+              {loading && empty ? '—' : fmtDur(totalMs, true)}
             </span>
             {peakHour !== null && (
               <span className="text-[11px] text-text-muted">

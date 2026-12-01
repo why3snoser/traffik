@@ -1,78 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { localDayKey } from '@/lib/dates'
 import { supabase } from '@/lib/supabase'
-
-/**
- * Presence tracking — how much time is spent on the site, split by hour of the
- * day and by the device it was spent on.
- *
- * The unit of storage is one row per (day, device): the tab only ever writes
- * the row for the device it is running on, so a plain upsert is safe and the
- * phone can never clobber what the desktop wrote — no read-modify-write, no
- * RPC. Everything is mirrored into localStorage first, so a reload (or a
- * dropped connection) never loses the minutes accumulated since the last sync.
- */
 
 export type DeviceKind = 'desktop' | 'mobile' | 'tablet'
 
 export interface UsageDay {
-  /** Local calendar day, `YYYY-MM-DD`. */
   day: string
   device: DeviceKind
-  /** 24 buckets — active milliseconds spent in each local hour. */
   hours: number[]
   totalMs: number
   visits: number
 }
 
-const LS_KEY = 'traffik_usage_v1'
-const TICK_MS = 15_000
-/**
- * A visible tab fires its interval on schedule, so anything much longer than
- * one tick means the machine was asleep rather than in use. Capping the credit
- * keeps a closed laptop lid from turning into eight hours of "screen time".
- */
-const MAX_TICK_MS = TICK_MS * 2
+const LS_KEY = 'traffik_usage_v2'
+const LEGACY_LS_KEY = 'traffik_usage_v1'
+const HISTORY_DAYS = 30
+const TICK_MS = 1_000
+const MAX_TICK_MS = 5_000
 const FLUSH_MS = 30_000
-/** Coming back after this long counts as a new visit rather than the same one. */
 const NEW_VISIT_GAP_MS = 30 * 60_000
+const HOUR_MS = 60 * 60_000
 
-// ── Module state ─────────────────────────────────────────────────────────
 let device: DeviceKind | null = null
-let buffer: UsageDay | null = null
 let started = false
+let active = false
 let lastTick = 0
-let hiddenSince = 0
-let flushTimer = 0
+let lastActiveAt = 0
 let tickTimer = 0
+let flushTimer = 0
+let syncing = false
+const history = new Map<string, UsageDay>()
+const pending = new Set<string>()
 const listeners = new Set<() => void>()
-
-// ── Helpers ──────────────────────────────────────────────────────────────
-
-/** Local calendar day — the hour-of-day view only makes sense in local time. */
-function dayKey(d = new Date()): string {
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
-
-function emptyDay(day: string, dev: DeviceKind): UsageDay {
-  return { day, device: dev, hours: Array(24).fill(0), totalMs: 0, visits: 0 }
-}
-
-function normalizeHours(raw: unknown): number[] {
-  const out = Array(24).fill(0)
-  if (Array.isArray(raw)) {
-    for (let i = 0; i < 24; i++) {
-      const v = Number(raw[i])
-      out[i] = Number.isFinite(v) && v > 0 ? v : 0
-    }
-  }
-  return out
-}
-
-function clone(d: UsageDay): UsageDay {
-  return { ...d, hours: [...d.hours] }
-}
 
 export function detectDevice(): DeviceKind {
   if (device) return device
@@ -94,129 +53,229 @@ export function detectDevice(): DeviceKind {
   return (device = 'desktop')
 }
 
-function readStored(): UsageDay | null {
+function firstDay(days: number, today: string): string {
+  const [year, month, day] = today.split('-').map(Number)
+  return localDayKey(new Date(year, month - 1, day - days + 1))
+}
+
+function rowKey(row: UsageDay) {
+  return `${row.day}/${row.device}`
+}
+
+function count(value: unknown) {
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+
+function normalizeDay(day: unknown, kind: unknown, rawHours: unknown, total: unknown, visits: unknown): UsageDay | null {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  if (kind !== 'desktop' && kind !== 'mobile' && kind !== 'tablet') return null
+  const hours = Array.from({ length: 24 }, (_, hour) =>
+    Array.isArray(rawHours) ? count(rawHours[hour]) : 0
+  )
+  return {
+    day,
+    device: kind,
+    hours,
+    totalMs: Math.max(count(total), hours.reduce((sum, ms) => sum + ms, 0)),
+    visits: count(visits),
+  }
+}
+
+function mergeDay(current: UsageDay | undefined, incoming: UsageDay): UsageDay {
+  if (!current) return incoming
+  // Both sides are snapshots of the same day/device, so adding them doubles
+  // every minute already synced. Keep the largest cumulative value per hour.
+  const hours = current.hours.map((ms, hour) => Math.max(ms, incoming.hours[hour]))
+  return {
+    ...current,
+    hours,
+    totalMs: Math.max(current.totalMs, incoming.totalMs, hours.reduce((sum, ms) => sum + ms, 0)),
+    visits: Math.max(current.visits, incoming.visits),
+  }
+}
+
+function mergeRows(remote: UsageDay[], local: UsageDay[]) {
+  const rows = new Map(remote.map(row => [rowKey(row), row]))
+  for (const row of local) {
+    const key = rowKey(row)
+    rows.set(key, mergeDay(rows.get(key), row))
+  }
+  return Array.from(rows.values())
+}
+
+function restoreHistory(today: string) {
+  const from = firstDay(HISTORY_DAYS, today)
   try {
-    const raw = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null')
-    if (raw && typeof raw === 'object' && typeof raw.day === 'string' && typeof raw.device === 'string') {
-      return {
-        day: raw.day,
-        device: raw.device as DeviceKind,
-        hours: normalizeHours(raw.hours),
-        totalMs: Number(raw.totalMs) || 0,
-        visits: Number(raw.visits) || 0,
-      }
+    const stored = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null')
+    const legacy = stored ? null : JSON.parse(localStorage.getItem(LEGACY_LS_KEY) ?? 'null')
+    const rows = Array.isArray(stored?.rows) ? stored.rows : legacy ? [legacy] : []
+    for (const record of rows) {
+      const row = normalizeDay(record?.day, record?.device, record?.hours, record?.totalMs, record?.visits)
+      if (!row || row.day < from || row.day > today) continue
+      const key = rowKey(row)
+      history.set(key, mergeDay(history.get(key), row))
     }
-  } catch { /* ignore */ }
-  return null
+    const savedActivity = count(stored?.lastActiveAt)
+    if (savedActivity <= Date.now()) lastActiveAt = Math.max(lastActiveAt, savedActivity)
+  } catch {
+    // Tracking stays available in memory when storage is disabled or damaged.
+  }
 }
 
-function writeStored(d: UsageDay) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(d)) } catch { /* ignore */ }
-}
-
-async function push(d: UsageDay) {
+function saveHistory(today: string) {
+  const from = firstDay(HISTORY_DAYS, today)
+  for (const [key, row] of history) {
+    if (row.day < from) {
+      history.delete(key)
+      pending.delete(key)
+    }
+  }
   try {
-    await supabase.from('usage_days').upsert({
-      day: d.day,
-      device: d.device,
-      hours: d.hours,
-      total_ms: d.totalMs,
-      visits: d.visits,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'day,device' })
-  } catch (e) {
-    console.error('Usage sync error:', e)
+    localStorage.setItem(LS_KEY, JSON.stringify({ rows: Array.from(history.values()), lastActiveAt }))
+  } catch {
+    // A blocked localStorage must not stop the in-memory clock.
+  }
+}
+
+function changeDay(day: string, change: (row: UsageDay) => void) {
+  const kind = detectDevice()
+  const key = `${day}/${kind}`
+  const current = history.get(key)
+  const row = current
+    ? { ...current, hours: [...current.hours] }
+    : { day, device: kind, hours: Array<number>(24).fill(0), totalMs: 0, visits: 0 }
+  change(row)
+  history.set(key, row)
+  pending.add(key)
+}
+
+function recordTime(from: number, now: number) {
+  // Cap a delayed tick so system sleep cannot credit an unattended afternoon.
+  let cursor = Math.max(from, now - MAX_TICK_MS)
+  while (cursor < now) {
+    const date = new Date(cursor)
+    const withinHour = date.getMinutes() * 60_000 + date.getSeconds() * 1_000 + date.getMilliseconds()
+    const end = Math.min(now, cursor + HOUR_MS - withinHour)
+    changeDay(localDayKey(date), row => {
+      row.hours[date.getHours()] += end - cursor
+      row.totalMs += end - cursor
+    })
+    cursor = end
   }
 }
 
 function notify() {
-  listeners.forEach(l => l())
+  listeners.forEach(listener => listener())
+}
+
+async function fetchUsage(from: string): Promise<UsageDay[]> {
+  const { data, error } = await supabase.from('usage_days').select('*').gte('day', from)
+  if (error) throw error
+  return (data ?? []).flatMap(r => {
+    const row = normalizeDay(r.day, r.device, r.hours, r.total_ms, r.visits)
+    return row ? [row] : []
+  })
 }
 
 function scheduleFlush() {
-  if (flushTimer) return
-  flushTimer = window.setTimeout(() => { flushTimer = 0; flushNow() }, FLUSH_MS)
+  if (flushTimer || syncing || !pending.size) return
+  flushTimer = window.setTimeout(() => { void flushNow() }, FLUSH_MS)
 }
 
-function flushNow() {
-  if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0 }
-  if (buffer) push(buffer)
-}
+async function flushNow() {
+  clearTimeout(flushTimer)
+  flushTimer = 0
+  if (syncing || !pending.size) return
+  syncing = true
 
-/** Past midnight: bank the finished day and open a fresh one. */
-function rollOver(today: string) {
-  const finished = buffer
-  buffer = emptyDay(today, detectDevice())
-  buffer.visits = 1
-  writeStored(buffer)
-  if (finished) push(finished)
-  notify()
-}
+  try {
+    const storedRows = await fetchUsage(firstDay(HISTORY_DAYS, localDayKey()))
+    for (const row of storedRows) {
+      const key = rowKey(row)
+      if (pending.has(key)) history.set(key, mergeDay(history.get(key), row))
+    }
+    const snapshots = Array.from(pending).map(key => history.get(key)!)
+    saveHistory(localDayKey())
+    notify()
+    const { error } = await supabase.from('usage_days').upsert(snapshots.map(row => ({
+      day: row.day,
+      device: row.device,
+      hours: row.hours,
+      total_ms: row.totalMs,
+      visits: row.visits,
+      updated_at: new Date().toISOString(),
+    })), { onConflict: 'day,device' })
+    if (error) throw error
 
-function tick() {
-  if (!buffer) return
-  const now = Date.now()
-  const elapsed = Math.min(now - lastTick, MAX_TICK_MS)
-  lastTick = now
-  if (document.visibilityState !== 'visible' || elapsed <= 0) return
-
-  const today = dayKey()
-  if (today !== buffer.day) { rollOver(today); return }
-
-  buffer.hours[new Date().getHours()] += elapsed
-  buffer.totalMs += elapsed
-  writeStored(buffer)
-  scheduleFlush()
-  notify()
-}
-
-function onVisibility() {
-  if (document.visibilityState === 'hidden') {
-    hiddenSince = Date.now()
-    flushNow()
-    return
+    for (const row of snapshots) {
+      const key = rowKey(row)
+      if (history.get(key) === row) pending.delete(key)
+    }
+  } catch (error) {
+    console.warn('Usage sync failed:', error)
+  } finally {
+    syncing = false
+    if (started) scheduleFlush()
   }
-  // Back on screen — restart the clock so the hidden stretch is never credited.
-  lastTick = Date.now()
-  const today = dayKey()
-  if (buffer && today !== buffer.day) {
-    rollOver(today)
-  } else if (buffer && hiddenSince && Date.now() - hiddenSince > NEW_VISIT_GAP_MS) {
-    buffer.visits += 1
-    writeStored(buffer)
+}
+
+function refreshTracking(visible = document.visibilityState === 'visible' && document.hasFocus()) {
+  const now = Date.now()
+  const today = localDayKey(new Date(now))
+
+  if (active) recordTime(lastTick, now)
+  if (!active && visible) {
+    restoreHistory(today)
+    if (!lastActiveAt || now - lastActiveAt >= NEW_VISIT_GAP_MS) {
+      changeDay(today, row => { row.visits++ })
+    }
+  }
+  if (active || visible) {
+    lastActiveAt = now
+    saveHistory(today)
     scheduleFlush()
     notify()
   }
-  hiddenSince = 0
+  active = visible
+  lastTick = now
 }
 
-/**
- * Begin tracking. Safe to call more than once — StrictMode double-invokes
- * effects in development, and a second tracker would double-count every hour.
- */
+function onVisibility() {
+  if (document.visibilityState === 'visible') refreshTracking()
+  else pauseTracking()
+}
+
+function resumeTracking() {
+  refreshTracking()
+}
+
+function pauseTracking() {
+  refreshTracking(false)
+  void flushNow()
+}
+
+function onOnline() {
+  void flushNow()
+}
+
 export function startUsageTracking() {
   if (started || typeof window === 'undefined') return
   started = true
 
-  const dev = detectDevice()
-  const today = dayKey()
-  const stored = readStored()
-
-  // A buffer left over from an earlier day (or another device profile in the
-  // same browser) may hold minutes that were never flushed — bank it first.
-  if (stored && (stored.day !== today || stored.device !== dev)) push(stored)
-
-  buffer = stored && stored.day === today && stored.device === dev ? stored : emptyDay(today, dev)
-  buffer.visits += 1
-  writeStored(buffer)
-
-  lastTick = Date.now()
-  tickTimer = window.setInterval(tick, TICK_MS)
-  document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('pagehide', flushNow)
-
-  push(buffer)
+  restoreHistory(localDayKey())
+  for (const key of history.keys()) pending.add(key)
+  refreshTracking()
   notify()
+
+  tickTimer = window.setInterval(resumeTracking, TICK_MS)
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('focus', resumeTracking)
+  window.addEventListener('blur', pauseTracking)
+  window.addEventListener('pageshow', resumeTracking)
+  window.addEventListener('pagehide', pauseTracking)
+  window.addEventListener('online', onOnline)
+  void flushNow()
 }
 
 export function stopUsageTracking() {
@@ -224,51 +283,17 @@ export function stopUsageTracking() {
   started = false
   clearInterval(tickTimer)
   document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('pagehide', flushNow)
-  flushNow()
+  window.removeEventListener('focus', resumeTracking)
+  window.removeEventListener('blur', pauseTracking)
+  window.removeEventListener('pageshow', resumeTracking)
+  window.removeEventListener('pagehide', pauseTracking)
+  window.removeEventListener('online', onOnline)
+  pauseTracking()
 }
 
-export function subscribeUsage(fn: () => void): () => void {
+function subscribeUsage(fn: () => void) {
   listeners.add(fn)
   return () => { listeners.delete(fn) }
-}
-
-/** The live, not-yet-flushed buffer for this device's current day. */
-export function localUsage(): UsageDay | null {
-  return buffer ? clone(buffer) : null
-}
-
-// ── Reading ──────────────────────────────────────────────────────────────
-
-/** Rows for the last `days` calendar days, with the live local buffer merged in. */
-export async function loadUsage(days: number): Promise<UsageDay[]> {
-  const from = new Date()
-  from.setHours(0, 0, 0, 0)
-  from.setDate(from.getDate() - (days - 1))
-  const fromKey = dayKey(from)
-
-  let rows: UsageDay[] = []
-  const { data, error } = await supabase.from('usage_days').select('*').gte('day', fromKey)
-  if (error) {
-    console.error('Usage load error:', error)
-  } else {
-    rows = (data ?? []).map(r => ({
-      day: String(r.day).slice(0, 10),
-      device: r.device as DeviceKind,
-      hours: normalizeHours(r.hours),
-      totalMs: Number(r.total_ms) || 0,
-      visits: Number(r.visits) || 0,
-    }))
-  }
-
-  // The local buffer is always fresher than whatever was last flushed.
-  const local = buffer
-  if (local && local.day >= fromKey) {
-    const i = rows.findIndex(r => r.day === local.day && r.device === local.device)
-    if (i >= 0) rows[i] = clone(local)
-    else rows.push(clone(local))
-  }
-  return rows
 }
 
 export interface UsageSummary {
@@ -305,38 +330,40 @@ export function aggregateUsage(rows: UsageDay[]): UsageSummary {
   return { byHour, byDevice, totalMs, visits, peakHour: byHour[peak] > 0 ? peak : null }
 }
 
-/**
- * Usage for the last `days` days. Re-reads on range change and follows the
- * local buffer live, so the bar for the current hour grows while you watch it.
- */
 export function useUsage(days: number) {
-  const [rows, setRows] = useState<UsageDay[]>([])
+  const [remote, setRemote] = useState<UsageDay[]>([])
+  const [local, setLocal] = useState(() => Array.from(history.values()))
   const [loading, setLoading] = useState(true)
+  const today = localDayKey()
+  const from = firstDay(days, today)
+
+  useEffect(() => {
+    const update = () => setLocal(Array.from(history.values()))
+    const unsubscribe = subscribeUsage(update)
+    update()
+    return unsubscribe
+  }, [])
 
   useEffect(() => {
     let alive = true
     setLoading(true)
-    loadUsage(days).then(r => {
-      if (!alive) return
-      setRows(r)
-      setLoading(false)
-    })
+    const load = () => {
+      fetchUsage(firstDay(HISTORY_DAYS, today))
+        .then(rows => { if (alive) setRemote(rows) })
+        .catch(error => { if (alive) console.warn('Usage history unavailable:', error) })
+        .finally(() => { if (alive) setLoading(false) })
+    }
+    load()
+    window.addEventListener('online', load)
+    return () => {
+      alive = false
+      window.removeEventListener('online', load)
+    }
+  }, [today])
 
-    // Patch just the local row on every tick instead of re-querying Supabase.
-    const unsubscribe = subscribeUsage(() => {
-      const local = localUsage()
-      if (!alive || !local) return
-      setRows(prev => {
-        const i = prev.findIndex(r => r.day === local.day && r.device === local.device)
-        if (i < 0) return [...prev, local]
-        const next = [...prev]
-        next[i] = local
-        return next
-      })
-    })
-
-    return () => { alive = false; unsubscribe() }
-  }, [days])
-
+  const rows = useMemo(() =>
+    mergeRows(remote, local).filter(row => row.day >= from && row.day <= today),
+    [remote, local, from, today]
+  )
   return { rows, loading }
 }

@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import type { Worker, ProfitEntry } from '@/types'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah, fmtRub, getLevelInfo } from '@/types'
 import { INTL_LOCALE, useLang } from '@/i18n'
+import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 
 interface WorkerProfitCardProps {
   worker: Worker
@@ -35,7 +36,7 @@ export function WorkerProfitCard({ worker, entry, label, r2u, u2ua }: WorkerProf
             {worker.avatarUrl ? (
               <img src={worker.avatarUrl} alt={worker.name} className="w-full h-full object-cover" style={{ filter: 'brightness(0.85) saturate(0.7)' }} />
             ) : (
-              <span className="text-xl leading-none">{worker.emoji}</span>
+              <WorkerRankBadge totalUah={workerUah} size={20} />
             )}
           </div>
         </div>

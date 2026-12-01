@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronUp, ChevronDown, MoreHorizontal, TrendingUp, ArrowRight } from 'lucide-react'
+import { ChevronUp, ChevronDown, MoreHorizontal, TrendingUp, ArrowRight, ChartColumn } from 'lucide-react'
 import { useStore } from '@/store'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah } from '@/types'
 import { useNavigate } from 'react-router-dom'
 import { INTL_LOCALE, useLang, useT } from '@/i18n'
 import { TransactionList } from '@/components/TransactionList'
+import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { startOf } from '@/lib/dates'
 
 const containerVariants = {
@@ -113,6 +114,7 @@ export default function Finance() {
               <div className="divide-y divide-white/[0.05]">
                 {activeWorkers.map(w => {
                   const usd = rubToUsd(w.totalProfit, r2u)
+                  const uah = usdToUah(usd, u2ua)
                   return (
                     <button
                       key={w.id}
@@ -121,11 +123,11 @@ export default function Finance() {
                     >
                       <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="relative flex-shrink-0 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center bg-accent/15 border border-accent/25 text-lg">
+                        <div className="relative flex-shrink-0 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center bg-accent/15 border border-accent/25">
                           {w.avatarUrl ? (
                             <img src={w.avatarUrl} alt={w.name} className="w-full h-full object-cover" style={{ filter: 'brightness(0.85) saturate(0.7)' }} />
                           ) : (
-                            <span className="leading-none">{w.emoji}</span>
+                            <WorkerRankBadge totalUah={uah} size={20} />
                           )}
                         </div>
                         <div className="min-w-0">
@@ -137,7 +139,7 @@ export default function Finance() {
                         <p className="font-bold text-text tabular-nums text-sm">{fmtUsd(usd)}</p>
                         <div className="flex items-center justify-end gap-1 text-xs text-success">
                           <TrendingUp className="h-3.5 w-3.5" />
-                          <span className="tabular-nums">{fmtUah(usdToUah(usd, u2ua))}</span>
+                          <span className="tabular-nums">{fmtUah(uah)}</span>
                         </div>
                       </div>
                       </div>
@@ -172,7 +174,9 @@ export default function Finance() {
 
             {recent.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 gap-3 text-text-muted">
-                <div className="w-14 h-14 rounded-2xl glass-light flex items-center justify-center text-2xl">📊</div>
+                <div className="w-14 h-14 rounded-2xl glass-light flex items-center justify-center">
+                  <ChartColumn size={24} className="text-accent-light" aria-hidden="true" />
+                </div>
                 <p className="text-sm text-center">{t('fin_empty')}</p>
               </div>
             ) : (

@@ -1,0 +1,48 @@
+.worker-rank-badge {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.worker-rank-badge-glyph {
+  position: absolute;
+  inset: 12%;
+}
+
+.worker-rank-badge[data-rank="2"] .worker-rank-badge-glyph { inset: 20%; }
+.worker-rank-badge[data-rank="3"] .worker-rank-badge-glyph { inset: 24%; }
+
+.worker-rank-badge-glyph::before,
+.worker-rank-badge-glyph::after,
+.worker-rank-badge[data-rank="2"]::before,
+.worker-rank-badge[data-rank="2"]::after,
+.worker-rank-badge[data-rank="3"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+}
+
+.worker-rank-badge-glyph::before {
+  clip-path: polygon(94% 14%, 34% 14%, 12% 32%, 9% 46%, 21% 58%, 64% 58%,
+    62% 65%, 51% 73%, 16% 73%, 5% 88%, 64% 88%, 87% 70%, 90% 54%, 76% 43%,
+    34% 43%, 36% 36%, 46% 29%, 83% 29%);
+}
+
+.worker-rank-badge-glyph::after {
+  clip-path: polygon(58% 3%, 71% 3%, 42% 98%, 29% 98%);
+}
+
+.worker-rank-badge[data-rank="2"]::before {
+  clip-path: polygon(28% 5%, 50% 5%, 50% 17%, 33% 17%, 17% 33%, 17% 50%, 5% 50%, 5% 28%);
+}
+
+.worker-rank-badge[data-rank="2"]::after {
+  clip-path: polygon(95% 50%, 95% 72%, 72% 95%, 50% 95%, 50% 83%, 67% 83%, 83% 67%, 83% 50%);
+}
+
+.worker-rank-badge[data-rank="3"]::before {
+  clip-path: polygon(evenodd, 28% 5%, 72% 5%, 95% 28%, 95% 72%, 72% 95%, 28% 95%,
+    5% 72%, 5% 28%, 28% 5%, 33% 17%, 17% 33%, 17% 67%, 33% 83%, 67% 83%, 83% 67%,
+    83% 33%, 67% 17%, 33% 17%);
+}
