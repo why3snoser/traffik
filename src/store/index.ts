@@ -287,6 +287,7 @@ interface AppState {
 
   setAppleIdForCity: (anketaId: string, cityId: string, appleId: AppleIdEntry) => Promise<void>
   removeAppleIdFromCity: (anketaId: string, cityId: string) => Promise<void>
+  removeAllAppleIdsFromCities: () => Promise<void>
 
   addAppleId: (appleId: AppleIdEntry) => Promise<void>
   /** Number of accounts imported; `0` means the paste could not be parsed. */
@@ -294,6 +295,12 @@ interface AppState {
   removeAppleId: (email: string) => Promise<void>
 
   updateSettings: (s: Partial<UserProfile['settings']>) => Promise<void>
+}
+
+type AnketaCitiesRow = {
+  id: string
+  cities: CityEntry[] | null
+  updated_at: string | null
 }
 
 // Save profile to Supabase (single row, id=1)
@@ -710,6 +717,53 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!anketa) return
     const updatedCities = anketa.cities.map(c => c.id === cityId ? { ...c, appleId: undefined } : c)
     await get().updateAnketa(anketaId, { cities: updatedCities })
+  },
+
+  removeAllAppleIdsFromCities: async () => {
+    const originalCities = new Map(get().anketas.map(anketa => [anketa.id, anketa.cities]))
+    let lastId: string | undefined
+    let failed = false
+
+    while (true) {
+      const query = supabase.from('anketas').select('id, cities, updated_at').order('id').limit(50)
+      if (lastId !== undefined) query.gt('id', lastId)
+      const { data: rows, error } = await query.overrideTypes<AnketaCitiesRow[], { merge: false }>()
+      if (error) throw error
+      if (rows.length === 0) break
+
+      const results = await Promise.allSettled(rows.map(async (row): Promise<AnketaCitiesRow> => {
+        const cities = row.cities ?? []
+        if (!cities.some(city => city.appleId)) return row
+
+        const updatedCities = cities.map(city => city.appleId ? { ...city, appleId: undefined } : city)
+        const updatedAt = new Date().toISOString()
+        const update = supabase.from('anketas').update({ cities: updatedCities, updated_at: updatedAt }).eq('id', row.id)
+        const guardedUpdate = row.updated_at === null
+          ? update.is('updated_at', null)
+          : update.eq('updated_at', row.updated_at)
+        const { data: saved, error: saveError } = await guardedUpdate.select('id').maybeSingle()
+        if (saveError) throw saveError
+        if (!saved) throw new Error('Anketa changed while unlinking Apple IDs')
+        return { id: row.id, cities: updatedCities, updated_at: updatedAt }
+      }))
+
+      const cleared = new Map<string, AnketaCitiesRow>()
+      for (const result of results) {
+        if (result.status === 'fulfilled') cleared.set(result.value.id, result.value)
+        else failed = true
+      }
+
+      set(state => ({
+        anketas: state.anketas.map(anketa => {
+          const row = cleared.get(anketa.id)
+          if (!row || anketa.cities !== originalCities.get(anketa.id) || !anketa.cities.some(city => city.appleId)) return anketa
+          return { ...anketa, cities: row.cities ?? [], updatedAt: row.updated_at ?? anketa.updatedAt }
+        }),
+      }))
+      lastId = rows[rows.length - 1].id
+    }
+
+    if (failed) throw new Error('Some Apple ID bindings could not be removed')
   },
 
   // ── Apple ID management ────────────────────────────────────────────────

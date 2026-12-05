@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, MapPin, LayoutList, LayoutGrid, Check, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, MapPin, LayoutList, LayoutGrid, Check, type LucideIcon } from 'lucide-react'
 import { useStore } from '@/store'
 import { AppleIdEntry } from '@/types'
 import { useEffect, useRef, useState, useMemo } from 'react'
@@ -49,7 +49,11 @@ export default function AnketaDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const t = useT()
-  const { anketas, deleteAnketa, assignVkToAnketa, setVkForCity, removeVkFromCity, profile, setAppleIdForCity, removeAppleIdFromCity, importAppleIds, loadAnketaMedia, addAnketaPhotos, removeAnketaPhoto, setAnketaVideo, removeAnketaVideo } = useStore()
+  const {
+    anketas, deleteAnketa, assignVkToAnketa, setVkForCity, removeVkFromCity, profile,
+    setAppleIdForCity, removeAppleIdFromCity, removeAllAppleIdsFromCities, importAppleIds,
+    loadAnketaMedia, addAnketaPhotos, removeAnketaPhoto, setAnketaVideo, removeAnketaVideo,
+  } = useStore()
   const [locationLayout, setLocationLayout] = useState<'list' | 'grid'>('list')
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
   const copyTimer = useRef<number>()
@@ -62,6 +66,7 @@ export default function AnketaDetail() {
   const [manualVkText, setManualVkText] = useState('')
   const [showPremiumModal, setShowPremiumModal] = useState(false)
   const [selectedCityIdForPremium, setSelectedCityIdForPremium] = useState<string | null>(null)
+  const [unlinkStatus, setUnlinkStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
   const [premImportText, setPremImportText] = useState('')
   const [premImportMsg, setPremImportMsg] = useState('')
   const [premAddOpen, setPremAddOpen] = useState(false)
@@ -90,6 +95,10 @@ export default function AnketaDetail() {
 
   const anketa = anketas.find(a => a.id === id)
   if (!anketa) return <div className="p-8 text-text-muted">{t('not_found')}</div>
+
+  const premiumCity = anketa.cities.find(city => city.id === selectedCityIdForPremium)
+  const unlinking = unlinkStatus === 'pending'
+  const canConnectPremium = !!premiumCity && !premiumCity.appleId && !unlinking
 
   const handleAddPhotos = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -162,11 +171,33 @@ export default function AnketaDetail() {
     setManualVkText('')
   }
 
-  const handleInstallPremium = async (appleId: AppleIdEntry) => {
-    if (!selectedCityIdForPremium) return
-    await setAppleIdForCity(anketa.id, selectedCityIdForPremium, appleId)
+  const openPremiumAccounts = (cityId: string) => {
+    setSelectedCityIdForPremium(cityId)
+    setUnlinkStatus('idle')
+    setShowPremiumModal(true)
+  }
+
+  const closePremiumAccounts = () => {
+    if (unlinking) return
     setShowPremiumModal(false)
     setSelectedCityIdForPremium(null)
+  }
+
+  const handleInstallPremium = async (appleId: AppleIdEntry) => {
+    if (!premiumCity || !canConnectPremium || occupiedAppleEmails.has(appleId.email)) return
+    await setAppleIdForCity(anketa.id, premiumCity.id, appleId)
+    closePremiumAccounts()
+  }
+
+  const handleUnlinkAllAppleIds = async () => {
+    if (unlinking || !window.confirm(t('subscription_unlink_all_confirm'))) return
+    setUnlinkStatus('pending')
+    try {
+      await removeAllAppleIdsFromCities()
+      setUnlinkStatus('idle')
+    } catch {
+      setUnlinkStatus('failed')
+    }
   }
 
   const handleImportPremium = async () => {
@@ -380,10 +411,19 @@ export default function AnketaDetail() {
                       <section className={`min-w-0 rounded-2xl border border-accent/15 bg-accent/[0.035] p-2.5 ${isLocationGrid ? 'lg:mt-auto' : ''}`}>
                         {appleId ? (
                           <>
-                            <h4 className="mb-1.5 flex items-center gap-2 px-0.5 text-xs font-semibold text-accent-light">
-                              <Gift size={14} aria-hidden="true" />
-                              {t('subscription_attached')}
-                            </h4>
+                            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
+                              <h4 className="flex items-center gap-2 px-0.5 text-xs font-semibold text-accent-light">
+                                <Gift size={14} aria-hidden="true" />
+                                {t('subscription_attached')}
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => openPremiumAccounts(city.id)}
+                                className="min-h-10 rounded-lg px-2 text-xs font-medium text-text-muted hover:text-accent-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                              >
+                                {t('subscription_accounts')}
+                              </button>
+                            </div>
                             <div className="grid gap-1.5">
                               <LocationCopyRow
                                 label="Email" value={appleId.email} icon={Mail} compact
@@ -424,7 +464,7 @@ export default function AnketaDetail() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => { setSelectedCityIdForPremium(city.id); setShowPremiumModal(true) }}
+                            onClick={() => openPremiumAccounts(city.id)}
                             className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light ${isLocationGrid ? 'lg:min-h-10' : ''}`}
                           >
                             <Gift size={14} aria-hidden="true" />
@@ -614,19 +654,33 @@ export default function AnketaDetail() {
       {/* Premium Apple ID selection sheet */}
       <BottomSheet
         open={showPremiumModal}
-        onClose={() => { setShowPremiumModal(false); setSelectedCityIdForPremium(null) }}
+        onClose={closePremiumAccounts}
         title={t('subscription_accounts')}
       >
         <p className="text-text-muted text-xs mb-3">Tap an email/password to copy. In-use ones are greyed out.</p>
 
-        {/* Add / import accounts */}
-        <button
-          onClick={() => setPremAddOpen(o => !o)}
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl mb-3 text-xs font-semibold bg-accent/15 border border-accent/30 text-accent-light"
-        >
-          <Plus size={13} />
-          {premAddOpen ? 'Hide' : 'Add / import accounts'}
-        </button>
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setPremAddOpen(o => !o)}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-accent/30 bg-accent/15 px-3 py-2.5 text-xs font-semibold text-accent-light"
+          >
+            <Plus size={13} aria-hidden="true" />
+            {premAddOpen ? 'Hide' : 'Add / import accounts'}
+          </button>
+          <button
+            type="button"
+            onClick={handleUnlinkAllAppleIds}
+            disabled={unlinking}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-50"
+          >
+            {unlinking ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Unlink size={13} aria-hidden="true" />}
+            {t(unlinking ? 'subscription_unlinking_all' : 'subscription_unlink_all')}
+          </button>
+        </div>
+        {unlinkStatus === 'failed' && (
+          <p role="alert" className="mb-3 text-xs text-danger">{t('subscription_unlink_all_failed')}</p>
+        )}
         {premAddOpen && (
           <div className="mb-3 space-y-2">
             <textarea
@@ -657,6 +711,7 @@ export default function AnketaDetail() {
           ) : (
             (profile.appleIds ?? []).map(appleId => {
               const occupied = occupiedAppleEmails.has(appleId.email)
+              const canConnect = canConnectPremium && !occupied
               return (
                 <div
                   key={appleId.email}
@@ -671,8 +726,8 @@ export default function AnketaDetail() {
                     </div>
                     <button
                       onClick={() => handleInstallPremium(appleId)}
-                      disabled={occupied}
-                      className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity ${occupied ? 'opacity-40' : 'bg-accent text-bg'}`}
+                      disabled={!canConnect}
+                      className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity ${canConnect ? 'bg-accent text-bg' : 'opacity-40'}`}
                     >
                       <ArrowRight size={12} />
                       Connect
