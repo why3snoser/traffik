@@ -205,6 +205,8 @@ const DEFAULT_APPLE_IDS: AppleIdEntry[] = [
   },
 ]
 
+const DEFAULT_APPLE_ID_EMAILS = new Set(DEFAULT_APPLE_IDS.map(account => account.email))
+
 const DEFAULT_PROFILE: UserProfile = {
   name: 'Crowley',
   level: 1,
@@ -353,20 +355,10 @@ export const useStore = create<AppState>()((set, get) => ({
       goals: p.goals ?? [],
       settings: rawSettings,
       workerAvatars: rawSettings._workerAvatars ?? {},
-      appleIds: (() => {
-        const existing = rawSettings._appleIds ?? []
-        if (existing.length === 0) return DEFAULT_APPLE_IDS
-        const existingEmails = new Set(existing.map(a => a.email))
-        const merged = [...existing]
-        for (const def of DEFAULT_APPLE_IDS) {
-          if (!existingEmails.has(def.email)) merged.push(def)
-          else {
-            const idx = merged.findIndex(a => a.email === def.email)
-            if (idx !== -1) merged[idx] = def
-          }
-        }
-        return merged
-      })(),
+      appleIds: [
+        ...DEFAULT_APPLE_IDS,
+        ...(rawSettings._appleIds ?? []).filter(account => !DEFAULT_APPLE_ID_EMAILS.has(account.email)),
+      ],
     } : DEFAULT_PROFILE
 
     // Recalculate totals from the authoritative profit records so the stored
