@@ -61,22 +61,16 @@ export default function WorkerTimer({ workerId }: { workerId: string }) {
 
   return (
     <div
-      className={`rounded-2xl p-4 mb-4 border transition-all ${running ? 'border-accent/40' : 'border-border'}`}
-      style={{
-        background: running
-          ? 'linear-gradient(160deg, rgba(245,239,226,0.16) 0%, rgba(26,24,34,0.55) 100%)'
-          : 'rgba(10,18,34,0.6)',
-        boxShadow: running ? '0 0 24px rgba(245,239,226,0.2)' : 'none',
-      }}
+      className={`card-gradient rounded-2xl p-4 mb-4 transition-colors ${running ? 'ring-1 ring-accent/35' : ''}`}
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <TimerIcon size={14} style={{ color: running ? '#f5efe2' : undefined }} className={running ? 'animate-pulse' : ''} />
-          <span className="text-xs font-bold uppercase tracking-widest" style={{ color: running ? '#f5efe2' : 'rgba(164,164,179,0.6)' }}>
+          <TimerIcon size={14} className={running ? 'text-accent animate-pulse' : 'text-text-muted'} />
+          <span className="text-xs font-semibold text-text-muted data-[running]:text-accent-light" data-running={running || undefined}>
             {running ? t('timer_running') : t('timer_idle')}
           </span>
         </div>
-        <span className="font-mono font-bold text-lg tabular-nums" style={{ color: running ? '#fff' : '#eef3ff' }}>
+        <span className="font-bold text-lg tabular-nums text-text">
           {running ? fmtTime(liveMs) : (totalMs > 0 ? fmtDur(totalMs) : '—')}
         </span>
       </div>
@@ -85,16 +79,16 @@ export default function WorkerTimer({ workerId }: { workerId: string }) {
         {running ? (
           <button
             onClick={() => { stopWorkerSession(workerId); setJustStopped(true) }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white btn-gradient active:scale-95"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold btn-gradient active:scale-95"
           >
-            <Square size={12} fill="#fff" /> {t('timer_stop')}
+            <Square size={12} fill="currentColor" /> {t('timer_stop')}
           </button>
         ) : (
           <button
             onClick={() => startWorkerSession(workerId)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white btn-gradient active:scale-95"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold btn-gradient active:scale-95"
           >
-            <Play size={12} fill="#fff" /> {t('timer_start')}
+            <Play size={12} fill="currentColor" /> {t('timer_start')}
           </button>
         )}
 
@@ -103,13 +97,13 @@ export default function WorkerTimer({ workerId }: { workerId: string }) {
             <span className="text-[11px] text-text-muted">
               {earningsUsd > 0 ? (
                 <>
-                  <span className="font-bold" style={{ color: '#e5dccb' }}>+{fmtUsd(earningsUsd)}</span> {t('timer_for')(fmtDur(totalMs))}
+                  <span className="font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(earningsUsd)}</span> {t('timer_for')(fmtDur(totalMs))}
                 </>
               ) : (
                 <>{t('timer_no_ops')(fmtDur(totalMs))}</>
               )}
               {rate > 0 && (
-                <span className="font-bold ml-1.5" style={{ color: '#e5dccb' }}>{t('per_hour')(fmtUsd(rate))}</span>
+                <span className="font-bold ml-1.5" style={{ color: 'var(--ui-accent)' }}>{t('per_hour')(fmtUsd(rate))}</span>
               )}
             </span>
             <button
@@ -130,7 +124,7 @@ export default function WorkerTimer({ workerId }: { workerId: string }) {
       )}
 
       {justStopped && !running && (
-        <p className="text-[11px] font-semibold mt-2 animate-fade-in" style={{ color: '#f5efe2' }}>
+        <p className="text-[11px] font-semibold mt-2 animate-fade-in" style={{ color: 'var(--ui-accent)' }}>
           {t('timer_saved')}
         </p>
       )}

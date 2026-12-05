@@ -130,41 +130,38 @@ export default function Profile() {
   }
 
   return (
-    <div className="px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full max-w-5xl mx-auto">
+    <div className="pb-28 md:pb-9 w-full max-w-6xl mx-auto">
       <Confetti active={showConfetti} />
-      {/* Language pill — pinned to the top-right corner and sticky, so switching
-          language never means digging through the settings sheet. */}
-      <div className="design-language sticky z-40 flex justify-end mb-2">
-        <LanguageSelector />
+      <div className="design-section-heading">
+        <h1 className="display-title">{t('nav_profile')}</h1>
+        <div className="design-language relative z-30"><LanguageSelector /></div>
       </div>
       <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
       <div>
       {/* Profile card */}
       <div className="card-gradient rounded-3xl p-5 mb-6 relative overflow-hidden">
-        <div className="absolute -top-8 -right-8 w-36 h-36 rounded-full bg-white/10" />
-        <div className="absolute -bottom-10 left-0 w-32 h-32 rounded-full bg-black/10" />
         <div className="flex items-center gap-4 mb-5">
           <div className="w-14 h-14 rounded-2xl bg-accent/20 border border-accent/30 flex items-center justify-center">
             <span className="text-2xl">👑</span>
           </div>
           <div className="min-w-0 flex-1 relative">
-            <h2 className="design-heading text-xl font-bold text-white break-words">{profile.name}</h2>
-            <div className="flex items-center gap-1.5 text-white/70 text-sm">
+            <h2 className="design-heading text-xl font-bold text-text break-words">{profile.name}</h2>
+            <div className="flex items-center gap-1.5 text-text-muted text-sm">
               <Zap size={12} />
               <span>{t('level_label')} {levelInfo.level}</span>
             </div>
           </div>
-          <button onClick={() => setShowSettings(true)} className="text-white/60 hover:text-white relative">
+          <button type="button" aria-label={t('settings_title')} onClick={() => setShowSettings(true)} className="p-2 rounded-full text-text-muted hover:text-text hover:bg-text/5">
             <Settings size={18} />
           </button>
         </div>
 
-        <div className="mb-1.5 flex justify-between text-xs text-white/60 relative">
+        <div className="mb-1.5 flex justify-between text-xs text-text-muted relative">
           <span>{levelInfo.currentXp.toLocaleString()} ₴</span>
           <span>{levelInfo.neededXp.toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</span>
         </div>
-        <div className="h-1.5 bg-black/30 rounded-full overflow-hidden mb-4 relative">
-          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: '#e5dccb', boxShadow: '0 0 8px rgba(245,239,226,0.6)' }} />
+        <div className="h-1.5 bg-text/10 rounded-full overflow-hidden mb-4 relative">
+          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'var(--ui-accent)' }} />
         </div>
 
       </div>

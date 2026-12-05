@@ -59,7 +59,7 @@ function TxAvatar({ row, size, layoutId }: { row: Row; size: 'sm' | 'lg'; layout
   const box = size === 'lg' ? 'h-12 w-12' : 'h-10 w-10'
   return (
     <motion.div layoutId={layoutId} className="relative flex-shrink-0" transition={{ duration: 0.45 }}>
-      <div className={`flex ${box} items-center justify-center overflow-hidden rounded-full border border-white/10 bg-accent/10`}>
+      <div className={`flex ${box} items-center justify-center overflow-hidden rounded-full border border-border/70 bg-accent/10`}>
         {row.worker?.avatarUrl ? (
           <img
             src={row.worker.avatarUrl}
@@ -198,7 +198,7 @@ export function TransactionList({
             <motion.button
               whileTap={{ scale: 0.97 }}
               onClick={onViewAll}
-              className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] py-3 sm:py-2.5 text-sm font-semibold text-accent-light"
+              className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-text/5 py-3 sm:py-2.5 text-sm font-semibold text-accent-light"
             >
               {t('fin_all_tx')}
               <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
@@ -243,13 +243,13 @@ function TransactionDetail({
         <button
           onClick={onClose}
           aria-label={t('fin_close_details')}
-          className="flex h-9 w-9 sm:h-7 sm:w-7 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-text-muted transition-colors hover:text-text"
+          className="flex h-9 w-9 sm:h-7 sm:w-7 flex-shrink-0 items-center justify-center rounded-full border border-border/70 bg-text/5 text-text-muted transition-colors hover:text-text"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="flex items-start justify-between gap-3 border-b border-dashed border-white/15 pb-4">
+      <div className="flex items-start justify-between gap-3 border-b border-dashed border-border pb-4">
         <div className="min-w-0 space-y-1">
           <motion.p layoutId={`tx-name-${row.entry.id}`} className="truncate text-sm font-semibold text-text">
             {row.worker ? row.worker.name : label}
@@ -292,7 +292,7 @@ function TransactionDetail({
           )}
         </div>
 
-        <div className="mt-4 border-t border-dashed border-white/15 pt-4">
+        <div className="mt-4 border-t border-dashed border-border pt-4">
           <p className="text-xs font-medium text-text">{t('fin_paid_via')(CARD.brand)}</p>
           <div className="mt-2 flex items-center gap-2">
             <CardIcon className="h-4 w-4 text-accent-light" />
@@ -306,7 +306,7 @@ function TransactionDetail({
         {row.worker && (
           <button
             onClick={() => onOpenWorker(row.worker!.id)}
-            className="group mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] py-3 sm:py-2.5 text-sm font-semibold text-accent-light"
+            className="group mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-text/5 py-3 sm:py-2.5 text-sm font-semibold text-accent-light"
           >
             {row.worker.name}
             <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />

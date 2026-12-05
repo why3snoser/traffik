@@ -81,7 +81,7 @@ export function ProfitCard({ entry, label, workerLabel, r2u, u2ua }: ProfitCardP
             className="absolute inset-0 rounded-2xl blur-lg opacity-40"
             style={{ background: meta.glow }}
           />
-          <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-white/[0.10] to-white/[0.03] border border-white/10 flex items-center justify-center">
+          <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-border/70 flex items-center justify-center">
             <Icon size={20} color={meta.color} />
           </div>
         </div>

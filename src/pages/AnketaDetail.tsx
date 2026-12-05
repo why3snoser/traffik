@@ -216,11 +216,11 @@ export default function AnketaDetail() {
       {/* Header */}
       <div className={`mx-auto mb-5 px-4 pt-6 md:px-0 ${DETAIL_COLUMN}`}>
         <div className="flex items-center gap-3 mb-5">
-          <button onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-white/15">
+          <button onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-accent/40">
             <ArrowLeft size={18} />
           </button>
           <div className="flex-1" />
-          <button onClick={() => navigate(`/anketas/${id}/edit`)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-white/15">
+          <button onClick={() => navigate(`/anketas/${id}/edit`)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-accent/40">
             <Edit3 size={16} />
           </button>
           <button onClick={handleDelete} className="w-9 h-9 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center text-danger">
@@ -333,7 +333,7 @@ export default function AnketaDetail() {
                     </button>
 
                     <div className={`grid gap-3 p-3 sm:p-4 ${isLocationGrid ? 'lg:flex lg:flex-1 lg:flex-col' : ''}`}>
-                      <section className="min-w-0 rounded-2xl border border-border bg-black/20 p-2.5 sm:p-3">
+                      <section className="min-w-0 rounded-2xl border border-border bg-text/5 p-2.5 sm:p-3">
                         <h4 className="mb-2 flex items-center gap-2 px-0.5 text-xs font-semibold text-text">
                           <Link2 size={14} className="text-text-muted" aria-hidden="true" />
                           {t('locations_linked_data')}
@@ -715,7 +715,7 @@ export default function AnketaDetail() {
               return (
                 <div
                   key={appleId.email}
-                  className={`rounded-2xl p-3 border transition-colors ${occupied ? 'bg-black/20 border-border opacity-60' : 'bg-card border-border'}`}
+                  className={`rounded-2xl p-3 border transition-colors ${occupied ? 'bg-text/5 border-border opacity-60' : 'bg-card border-border'}`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-1.5 min-w-0">

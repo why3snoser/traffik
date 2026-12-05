@@ -4,8 +4,8 @@
   "description": "Personal CRM & Finance Tracker",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#05060a",
-  "theme_color": "#05060a",
+  "background_color": "#e8eef1",
+  "theme_color": "#e8eef1",
   "orientation": "portrait",
   "icons": [
     {

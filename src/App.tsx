@@ -1,9 +1,8 @@
-﻿import { useEffect } from 'react'
-import { Routes, Route, useLocation } from 'react-router-dom'
-import BottomNav from '@/components/BottomNav'
-import Sidebar from '@/components/Sidebar'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { MotionConfig } from 'framer-motion'
+import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
+import { WorkspaceDock, WorkspaceHeader } from '@/components/WorkspaceNavigation'
 import DesignPage from '@/design/DesignPage'
-import ValleyBackdrop from '@/design/ValleyBackdrop'
 import GoalView from '@/components/GoalView'
 import { PaymentTicket } from '@/components/PaymentTicket'
 import Workers from '@/pages/Workers'
@@ -16,38 +15,65 @@ import Profile from '@/pages/Profile'
 import Stats from '@/pages/Stats'
 import { useStore } from '@/store'
 import { startUsageTracking, stopUsageTracking } from '@/lib/usage'
+import { useLang, useT } from '@/i18n'
+
+const themeStorageKey = 'traffik-theme'
 
 export default function App() {
-  /* Selectors, not a bare `useStore()`. Subscribing to the whole store re-rendered
-     App — and with it the WebGL backdrop and every route — on any state change. */
   const initialized = useStore(s => s.initialized)
   const initialize = useStore(s => s.initialize)
   const openedGoalId = useStore(s => s.openedGoalId)
   const location = useLocation()
+  const navigationType = useNavigationType()
+  const lang = useLang()
+  const t = useT()
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem(themeStorageKey) === 'dark'
+    } catch {
+      return false
+    }
+  })
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111b22' : '#e8eef1')
+    try {
+      localStorage.setItem(themeStorageKey, dark ? 'dark' : 'light')
+    } catch {
+      // The current theme still applies when storage is unavailable.
+    }
+  }, [dark])
+
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [location.pathname, navigationType])
 
   useEffect(() => {
     initialize()
     startUsageTracking()
     return stopUsageTracking
-  }, [])
+  }, [initialize])
 
   if (!initialized) {
     return (
       <div className="min-h-dvh flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
+        <div role="status" className="flex flex-col items-center gap-4">
           <div className="design-loader-dot" aria-hidden="true" />
-          <p className="text-text-muted text-sm">Loading...</p>
+          <p className="text-text-muted text-sm">{t('loading')}</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-dvh">
-      <ValleyBackdrop muted={location.pathname !== '/'} />
-      <Sidebar />
-      <div className="design-content min-w-0">
-        <div className="relative">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-dvh">
+        <div className="design-mesh" aria-hidden="true"><i /><i /><i /></div>
+        <div className="design-content">
+          <WorkspaceHeader />
           <DesignPage key={location.pathname}>
             <Routes>
               <Route path="/" element={<Workers />} />
@@ -61,26 +87,11 @@ export default function App() {
               <Route path="/stats" element={<Stats />} />
             </Routes>
           </DesignPage>
-          {/* Bottom nav only on mobile */}
-          <div className="md:hidden">
-            <BottomNav />
-          </div>
         </div>
-
-        {/* The goal overlay is `fixed inset-0` and opaque, so it stacks on top
-            of the page instead of replacing it. Routing both through a single
-            `mode="wait"` presence kept the page unmounted until the overlay's
-            exit finished — and switching goals inside the overlay left a
-            `layoutId` handoff in flight that stalled that exit, leaving a
-            blank, unclickable screen. The overlay now owns its own fade-out
-            and clears the store when it ends, so no presence bookkeeping sits
-            between the close button and the page. */}
+        <WorkspaceDock dark={dark} toggleTheme={() => setDark(value => !value)} />
         {openedGoalId && <GoalView goalId={openedGoalId} />}
+        <PaymentTicket />
       </div>
-
-      {/* Sits outside the content column so the receipt centres on the whole
-          viewport, not just the page area beside the sidebar. */}
-      <PaymentTicket />
-    </div>
+    </MotionConfig>
   )
 }

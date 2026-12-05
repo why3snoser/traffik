@@ -1,31 +1,32 @@
-﻿import DisplayTitle from '@/design/DisplayTitle'
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Plus, TrendingUp, Flame, Pencil, Zap, Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowUpRight, ChevronDown, Pencil, Plus, Search, Users } from 'lucide-react'
 import { useStore } from '@/store'
 import { BottomSheet } from '@/components/BottomSheet'
 import { WorkerRankBadge } from '@/components/WorkerRankBadge'
+import { WorkersOverview } from '@/components/WorkersOverview'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah } from '@/types'
-import { useT } from '@/i18n'
+import { INTL_LOCALE, useLang, useT } from '@/i18n'
 import { DEFAULT_WORKER_EMOJI } from '@/lib/emoji'
-import { startOf, localDayKey } from '@/lib/dates'
+
+type SortOrder = 'income' | 'name' | 'recent'
 
 export default function Workers() {
-  const { workers, addWorker, setWorkerAvatar, profile, profits, workerTime, workerBaseline } = useStore()
+  const workers = useStore(s => s.workers)
+  const addWorker = useStore(s => s.addWorker)
+  const setWorkerAvatar = useStore(s => s.setWorkerAvatar)
+  const { rubToUsd: fromRub, usdToUah: toUah } = useStore(s => s.profile.settings)
   const navigate = useNavigate()
   const t = useT()
+  const locale = INTL_LOCALE[useLang()]
   const [showAdd, setShowAdd] = useState(false)
   const [name, setName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [editAvatarId, setEditAvatarId] = useState<string | null>(null)
   const [editAvatarUrl, setEditAvatarUrl] = useState('')
-  const { rubToUsd: rub2usd, usdToUah: usd2uah } = profile.settings
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SortOrder>('income')
 
-  /* `addWorker` optimistically sets local state and *then* awaits a Supabase
-     insert, so on a slow phone the sheet stays open for seconds with the button
-     still enabled. The ref is what actually blocks re-entry — it flips in the
-     same tick, before React has re-rendered — and covers the Enter-key path too.
-     The state exists only to drive the disabled styling. */
   const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
 
@@ -34,229 +35,169 @@ export default function Workers() {
     savingRef.current = true
     setSaving(true)
     try {
-      const w = await addWorker(name.trim(), DEFAULT_WORKER_EMOJI)
-      if (avatarUrl.trim()) await setWorkerAvatar(w.id, avatarUrl.trim())
-      setName(''); setAvatarUrl(''); setShowAdd(false)
-      navigate(`/workers/${w.id}`)
+      const worker = await addWorker(name.trim(), DEFAULT_WORKER_EMOJI)
+      if (avatarUrl.trim()) await setWorkerAvatar(worker.id, avatarUrl.trim())
+      setName('')
+      setAvatarUrl('')
+      setShowAdd(false)
+      navigate(`/workers/${worker.id}`)
     } finally {
       savingRef.current = false
       setSaving(false)
     }
   }
 
-  const sortedWorkers = useMemo(
-    () => [...workers].sort((a, b) => b.totalProfit - a.totalProfit),
-    [workers]
-  )
-  const totalRub = workers.reduce((s, w) => s + w.totalProfit, 0)
-  const totalUsd = rubToUsd(totalRub, rub2usd)
-  const totalUah = usdToUah(totalUsd, usd2uah)
-
-  // Streak: consecutive days with any profit ending today (or yesterday).
-  // Keyed on the *local* day — `toISOString()` shifts to UTC, which named the
-  // previous day east of Greenwich and dropped a day off the count.
-  const streak = useMemo(() => {
-    const daySet = new Set(profits.map(p => localDayKey(new Date(p.createdAt))))
-    const d = new Date()
-    d.setHours(0, 0, 0, 0)
-    if (!daySet.has(localDayKey(d))) d.setDate(d.getDate() - 1)
-    let count = 0
-    while (daySet.has(localDayKey(d))) {
-      count++
-      d.setDate(d.getDate() - 1)
-    }
-    return count
-  }, [profits])
-
-  // Today + aggregate session pace
-  const todayStart = startOf('day').getTime()
-  const todayRub = profits.filter(p => new Date(p.createdAt).getTime() >= todayStart).reduce((s, p) => s + p.myShare, 0)
-  const sessionTotalMs = Object.values(workerTime).reduce((s, x) => s + x, 0)
-  const sessionEarnRub = workers.reduce((s, w) => {
-    const base = workerBaseline[w.id]
-    return s + (base !== undefined ? Math.max(0, w.totalProfit - base) : 0)
-  }, 0)
-  const pace = sessionTotalMs > 0 ? rubToUsd(sessionEarnRub, rub2usd) / (sessionTotalMs / 3600000) : 0
+  const visibleWorkers = useMemo(() => {
+    const filter = query.trim().toLocaleLowerCase(locale)
+    const matching = workers.filter(worker => worker.name.toLocaleLowerCase(locale).includes(filter))
+    if (sort === 'name') return matching.sort((a, b) => a.name.localeCompare(b.name, locale, { sensitivity: 'base' }))
+    if (sort === 'recent') return matching.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    return matching.sort((a, b) => b.totalProfit - a.totalProfit)
+  }, [workers, query, sort, locale])
 
   return (
-    <div className="design-wide px-4 pb-28 md:pb-8 md:px-8 relative w-full mx-auto">
-      <div className="design-hero">
-        <DisplayTitle>{t('workers_title')}</DisplayTitle>
-        <p className="design-hero-caption">{t('workers_count')(workers.length)}</p>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="design-hero-action group inline-flex items-center gap-2 btn-gradient"
-          data-valley-lift
-        >
-          <span className="relative flex h-4 w-4 items-center justify-center overflow-hidden">
-            <Plus className="absolute transition-all duration-500 group-hover:translate-x-4 group-hover:-translate-y-4" size={15} />
-            <Plus className="absolute -translate-x-4 -translate-y-4 transition-all duration-500 group-hover:translate-x-0 group-hover:translate-y-0" size={15} />
-          </span>
+    <div className="design-wide pb-28 md:pb-9">
+      <div className="design-section-heading">
+        <div>
+          <h1 className="display-title">{t('workers_title')}</h1>
+          <p>{t('workers_count')(workers.length)}</p>
+        </div>
+        <button type="button" onClick={() => setShowAdd(true)} className="btn-gradient inline-flex items-center gap-2">
+          <Plus size={17} aria-hidden="true" />
           {t('workers_new')}
         </button>
       </div>
 
-      {/* ── Overview strip — dense stat cards ─────────────────────────── */}
-      {(totalRub > 0 || streak > 0) && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 stagger design-reveal">
-          {/* Total */}
-          <div className="glass-light rounded-2xl p-4 relative overflow-hidden">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <div className="neon-dot neon-pulse" />
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('workers_total')}</p>
-            </div>
-            <p className="text-xl font-bold text-white tabular-nums">{fmtUsd(totalUsd)}</p>
-            <p className="text-[11px] text-text-muted mt-0.5 tabular-nums">{fmtUah(totalUah)}</p>
-          </div>
+      <WorkersOverview />
 
-          {/* Today */}
-          <div className="glass-light rounded-2xl p-4">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <TrendingUp size={11} className="text-accent-light" />
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('stats_today')}</p>
-            </div>
-            <p className="text-xl font-bold tabular-nums" style={{ color: '#f5efe2' }}>{fmtUsd(rubToUsd(todayRub, rub2usd))}</p>
-            <p className="text-[11px] text-text-muted mt-0.5 tabular-nums">{fmtUah(usdToUah(rubToUsd(todayRub, rub2usd), usd2uah))}</p>
-          </div>
-
-          {/* Streak */}
-          <div className="glass-light rounded-2xl p-4">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Flame size={11} style={{ color: '#E5A860' }} />
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('stats_activity')}</p>
-            </div>
-            {streak > 0 ? (
-              <>
-                <p className="text-xl font-bold text-white tabular-nums">{t('days_count')(streak)}</p>
-                <p className="text-[11px] text-text-muted mt-0.5">{t('streak_hint')}</p>
-              </>
-            ) : (
-              <p className="text-sm text-text-muted mt-1">—</p>
-            )}
-          </div>
-
-          {/* Pace */}
-          <div className="glass-light rounded-2xl p-4">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Zap size={11} className="text-accent-light" />
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('stats_time_money')}</p>
-            </div>
-            {pace > 0 ? (
-              <p className="text-xl font-bold text-white tabular-nums">{t('per_hour')(fmtUsd(pace))}</p>
-            ) : (
-              <p className="text-sm text-text-muted mt-1">—</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Workers grid */}
-      {workers.length === 0 ? (
-        <div className="glass-light rounded-2xl flex flex-col items-center justify-center py-20 gap-4">
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(245,239,226,0.10)', border: '1px solid rgba(245,239,226,0.2)' }}>
-            <Users size={26} className="text-accent-light" />
-          </div>
-          <div className="text-center">
-            <p className="text-text font-semibold">{t('workers_empty_title')}</p>
-            <p className="text-text-muted text-sm mt-1">{t('workers_empty_hint')}</p>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 stagger">
-          {sortedWorkers.map((worker) => {
-            const usd = rubToUsd(worker.totalProfit, rub2usd)
-            const uah = usdToUah(usd, usd2uah)
-            return (
-              <div key={worker.id} className="glass-light rounded-2xl overflow-hidden transition-all duration-200 neon-hover group relative">
-                {/* Edit avatar — visible by default on touch, where there is
-                    no hover to reveal it with. */}
-                <button
-                  onClick={e => { e.stopPropagation(); setEditAvatarId(worker.id); setEditAvatarUrl(worker.avatarUrl ?? '') }}
-                  className="absolute top-2 right-2 z-10 w-8 h-8 md:w-6 md:h-6 rounded-lg flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-                  style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}>
-                  <Pencil size={12} style={{ color: '#e5dccb' }} />
-                </button>
-
-                <button className="w-full text-left active:scale-95 transition-transform" onClick={() => navigate(`/workers/${worker.id}`)}>
-                  {worker.avatarUrl && (
-                    <div className="relative h-24 overflow-hidden">
-                      <img src={worker.avatarUrl} alt={worker.name}
-                        className="w-full h-full object-cover"
-                        style={{ filter: 'brightness(0.8) saturate(0.6)' }} />
-                      <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(10,10,13,0.92) 0%, transparent 60%)' }} />
-                      {worker.totalProfit > 0 && <div className="absolute top-2 left-2 neon-dot neon-pulse" />}
-                    </div>
-                  )}
-                  <div className={worker.avatarUrl ? 'p-3 pt-2' : 'p-3'}>
-                    <div className={`flex items-center gap-1.5 ${worker.avatarUrl ? '' : 'min-h-6 pr-8'}`}>
-                      <p className="min-w-0 truncate text-sm font-semibold text-text">{worker.name}</p>
-                      <WorkerRankBadge totalUah={uah} />
-                    </div>
-                    {worker.totalProfit > 0 ? (
-                      <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <p className="flex items-center gap-1.5 text-sm font-bold tabular-nums text-text">
-                          {!worker.avatarUrl && <span className="neon-dot neon-pulse shrink-0" />}
-                          {fmtUsd(usd)}
-                        </p>
-                        <p className="text-text-muted text-[11px] tabular-nums truncate">{fmtUah(uah)}</p>
-                      </div>
-                    ) : (
-                      <p className="text-text-muted text-xs mt-1">{t('workers_no_profits')}</p>
-                    )}
-                  </div>
-                </button>
+      <section className="worker-directory glass-light design-reveal">
+        <div className="worker-directory-header">
+          <h2>{t('workers_directory')}</h2>
+          {workers.length > 0 && (
+            <div className="worker-directory-controls">
+              <label className="worker-filter">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label={t('workers_search')}
+                  placeholder={t('workers_search')}
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                />
+              </label>
+              <div className="worker-sort">
+                <select aria-label={t('workers_sort')} value={sort} onChange={event => setSort(event.target.value as SortOrder)}>
+                  <option value="income">{t('workers_sort_income')}</option>
+                  <option value="name">{t('workers_sort_name')}</option>
+                  <option value="recent">{t('workers_sort_recent')}</option>
+                </select>
+                <ChevronDown size={14} aria-hidden="true" />
               </div>
-            )
-          })}
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Edit avatar sheet */}
+        {workers.length === 0 ? (
+          <div className="worker-directory-empty">
+            <span className="worker-directory-empty-icon"><Users size={23} aria-hidden="true" /></span>
+            <div>
+              <p className="font-semibold text-text">{t('workers_empty_title')}</p>
+              <p className="mt-1">{t('workers_empty_hint')}</p>
+            </div>
+          </div>
+        ) : visibleWorkers.length === 0 ? (
+          <p className="worker-directory-empty" role="status">{t('search_empty')}</p>
+        ) : (
+          <div className="worker-directory-grid">
+            {visibleWorkers.map(worker => {
+              const usd = rubToUsd(worker.totalProfit, fromRub)
+              const uah = usdToUah(usd, toUah)
+              return (
+                <article key={worker.id} className="worker-directory-card">
+                  <Link to={`/workers/${worker.id}`} className="worker-directory-link">
+                    <span className="worker-directory-avatar" aria-hidden="true">
+                      {worker.avatarUrl
+                        ? <img src={worker.avatarUrl} alt="" loading="lazy" />
+                        : worker.emoji || DEFAULT_WORKER_EMOJI}
+                    </span>
+                    <span className="worker-directory-info">
+                      <span className="worker-directory-name">
+                        <strong>{worker.name}</strong>
+                        <WorkerRankBadge totalUah={uah} />
+                      </span>
+                      {worker.totalProfit > 0 ? (
+                        <span className="worker-directory-income">
+                          <b>{fmtUsd(usd)}</b><span>{fmtUah(uah)}</span>
+                        </span>
+                      ) : <span className="text-xs text-text-muted">{t('workers_no_profits')}</span>}
+                    </span>
+                    <ArrowUpRight size={16} className="worker-directory-arrow" aria-hidden="true" />
+                  </Link>
+                  <button
+                    type="button"
+                    className="worker-directory-edit"
+                    aria-label={`${t('avatar_edit')} (${worker.name})`}
+                    title={t('avatar_edit')}
+                    onClick={() => { setEditAvatarId(worker.id); setEditAvatarUrl(worker.avatarUrl ?? '') }}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                  </button>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
       <BottomSheet
         open={editAvatarId !== null}
         onClose={() => setEditAvatarId(null)}
         title={t('avatar_title')}
         maxWidth="md"
         centerOnDesktop
-        footer={
+        footer={(
           <button
-            onClick={async () => { if (editAvatarId) await setWorkerAvatar(editAvatarId, editAvatarUrl.trim()); setEditAvatarId(null) }}
-            className="w-full btn-gradient rounded-2xl py-3.5 font-semibold shadow-glow">
+            type="button"
+            onClick={async () => {
+              if (editAvatarId) await setWorkerAvatar(editAvatarId, editAvatarUrl.trim())
+              setEditAvatarId(null)
+            }}
+            className="w-full btn-gradient rounded-2xl py-3.5 font-semibold"
+          >
             {t('save')}
           </button>
-        }
+        )}
       >
         {editAvatarUrl && (
           <div className="w-20 h-20 rounded-2xl overflow-hidden mx-auto mb-4">
-            <img src={editAvatarUrl} alt="" className="w-full h-full object-cover" style={{ filter: 'brightness(0.8) saturate(0.6)' }} />
+            <img src={editAvatarUrl} alt="" className="w-full h-full object-cover" />
           </div>
         )}
         <input type="url" value={editAvatarUrl} onChange={e => setEditAvatarUrl(e.target.value)}
-          placeholder={t('avatar_url_placeholder')}
-          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors text-sm" />
+          aria-label={t('avatar_url_placeholder')} placeholder={t('avatar_url_placeholder')}
+          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:border-accent/50 text-sm" />
       </BottomSheet>
 
-      {/* Add worker sheet */}
       <BottomSheet
         open={showAdd}
         onClose={() => setShowAdd(false)}
         title={t('workers_new')}
         maxWidth="md"
         centerOnDesktop
-        footer={
-          <button onClick={handleAdd} disabled={!name.trim() || saving}
-            className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40 shadow-glow">
+        footer={(
+          <button type="button" onClick={handleAdd} disabled={!name.trim() || saving}
+            className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40">
             {saving ? '…' : t('workers_create')}
           </button>
-        }
+        )}
       >
         <input autoFocus type="text" value={name} onChange={e => setName(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleAdd()}
-          placeholder={t('workers_name_placeholder')}
-          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors mb-3" />
+          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleAdd() }}
+          aria-label={t('workers_name_placeholder')} placeholder={t('workers_name_placeholder')}
+          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:border-accent/50 mb-3" />
         <input type="url" value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)}
-          placeholder={t('avatar_optional_placeholder')}
-          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors text-sm" />
+          aria-label={t('avatar_optional_placeholder')} placeholder={t('avatar_optional_placeholder')}
+          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:border-accent/50 text-sm" />
       </BottomSheet>
     </div>
   )

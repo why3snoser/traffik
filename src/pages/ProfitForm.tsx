@@ -86,7 +86,7 @@ export default function ProfitForm() {
         </div>
 
         {amountNum > 0 && (
-          <div className="rounded-2xl p-4" style={{ background: 'rgba(245,239,226,0.07)', border: '1px solid rgba(245,239,226,0.2)' }}>
+          <div className="card-gradient rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-3">
               <Calculator size={16} className="text-accent-light" />
               <span className="text-sm font-semibold text-text">{t('profit_my_share')}</span>
@@ -100,7 +100,7 @@ export default function ProfitForm() {
                 <span>× {PROFIT_PERCENTS[type] * 100}% ÷ 2</span>
                 <span className="tabular-nums">{myShareRub.toLocaleString('en-US', { maximumFractionDigits: 0 })} ₽</span>
               </div>
-              <div className="h-px bg-white/10 my-1" />
+              <div className="h-px bg-text/10 my-1" />
               <div className="flex justify-between">
                 <span className="text-text font-semibold">{t('profit_total')}</span>
                 <div className="text-right">

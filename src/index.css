@@ -1,36 +1,36 @@
 @import './design/theme.css';
+@import './design/dashboard.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* bklit chart CSS variables — dark palette to match the app */
 :root {
   --chart-background: transparent;
-  --chart-foreground: rgba(245,239,226,0.92);
-  --chart-foreground-muted: rgba(245,239,226,0.62);
-  --chart-label: rgba(245,239,226,0.5);
-  --chart-line-primary: #f5efe2;
-  --chart-line-secondary: rgba(255, 255, 255, 0.22);
-  --chart-crosshair: #fffaf1;
-  --chart-indicator-color: #f5efe2;
-  --chart-indicator-secondary-color: rgba(255, 255, 255, 0.3);
-  --chart-grid: rgba(255, 255, 255, 0.06);
-  --chart-tooltip-background: rgba(12,12,15, 0.98);
-  --chart-marker-background: rgba(24, 22, 30, 0.95);
-  --chart-marker-border: rgba(245,239,226,0.28);
-  --chart-marker-foreground: rgba(245,239,226,0.92);
-  --chart-marker-badge-background: #e5dccb;
-  --chart-marker-badge-foreground: #121210;
-  --chart-segment-background: rgba(255, 255, 255, 0.05);
-  --chart-segment-line: rgba(255, 255, 255, 0.22);
-  --chart-brush-border: rgba(245,239,226,0.5);
-  --chart-scale-01: rgba(255, 255, 255, 0.05);
-  --chart-scale-02: rgba(245,239,226,0.22);
-  --chart-scale-03: rgba(245,239,226,0.45);
-  --chart-scale-04: rgba(245,239,226,0.7);
-  --chart-scale-05: #f5efe2;
-  --chart-scale-pattern-color: rgba(245,239,226,0.85);
+  --chart-foreground: var(--ui-text);
+  --chart-foreground-muted: var(--ui-muted);
+  --chart-label: var(--ui-muted);
+  --chart-line-primary: var(--ui-accent);
+  --chart-line-secondary: rgb(var(--color-accent) / .4);
+  --chart-crosshair: var(--ui-accent);
+  --chart-indicator-color: var(--ui-accent);
+  --chart-indicator-secondary-color: rgb(var(--color-accent) / .45);
+  --chart-grid: var(--ui-line);
+  --chart-tooltip-background: var(--ui-popover);
+  --chart-marker-background: var(--ui-popover);
+  --chart-marker-border: var(--ui-line-strong);
+  --chart-marker-foreground: var(--ui-text);
+  --chart-marker-badge-background: var(--ui-button);
+  --chart-marker-badge-foreground: var(--ui-button-text);
+  --chart-segment-background: var(--ui-well);
+  --chart-segment-line: rgb(var(--color-accent) / .35);
+  --chart-brush-border: rgb(var(--color-accent) / .5);
+  --chart-scale-01: var(--ui-well);
+  --chart-scale-02: rgb(var(--color-accent) / .26);
+  --chart-scale-03: rgb(var(--color-accent) / .49);
+  --chart-scale-04: rgb(var(--color-accent) / .74);
+  --chart-scale-05: var(--ui-accent);
+  --chart-scale-pattern-color: var(--ui-accent);
 }
 
 * {
@@ -42,8 +42,8 @@
 html, body { height: 100%; }
 
 body {
-  background-color: var(--design-night);
-  color: var(--design-cream);
+  background-color: rgb(var(--color-bg));
+  color: var(--ui-text);
   font-family: Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
@@ -56,56 +56,11 @@ body {
    scroll on a phone. `clip` (not `hidden`) keeps `position: sticky` working. */
 #root { isolation: isolate; overflow-x: clip; }
 
-#app-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 60% at 50% 62%, #241a36 0%, #120f1f 38%, transparent 70%),
-    linear-gradient(#030408 0%, #0b0a14 55%, var(--design-night) 100%);
-}
-
-#app-backdrop::before {
-  position: absolute;
-  inset: 0;
-  content: '';
-  opacity: .45;
-  background:
-    radial-gradient(1px 1px at 19px 31px, #f5efe2 50%, transparent) 0 0 / 139px 107px,
-    radial-gradient(1px 1px at 53px 16px, #f5efe2 40%, transparent) 0 0 / 167px 113px,
-    radial-gradient(ellipse at 60% 105%, rgba(101, 91, 135, .5), transparent 75%);
-}
-
-#app-backdrop[data-valley-ready]::before { opacity: 0; }
-
-.valley-canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  opacity: 0;
-  transition: opacity .3s linear;
-}
-
-#app-backdrop[data-valley-muted] { --valley-base-opacity: .34; }
-
-#app-backdrop[data-valley-ready] .valley-canvas {
-  opacity: calc(var(--valley-base-opacity, 1) * var(--valley-opacity, 1));
-}
-
-.valley-vignette {
-  position: absolute;
-  inset: 0;
-  opacity: var(--vignette-opacity, .4);
-  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .85) 100%);
-}
-
-:focus-visible { outline: 2px solid var(--design-cream); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
 
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(245,239,226,0.25); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--ui-line-strong); border-radius: 4px; }
 
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .safe-top { padding-top: env(safe-area-inset-top); }
@@ -141,7 +96,7 @@ body {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
-.animate-page-in { animation: pageEnter .55s ease backwards; }
+.animate-page-in { animation: pageEnter .26s var(--design-ease) backwards; }
 
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(100%); }
@@ -161,26 +116,6 @@ body {
 }
 .animate-fade-in { animation: fadeIn 0.2s ease both; }
 
-@keyframes auroraShift {
-  0%   { transform: translate(0, 0) scale(1); }
-  33%  { transform: translate(6vw, -4vh) scale(1.15); }
-  66%  { transform: translate(-5vw, 5vh) scale(0.9); }
-  100% { transform: translate(0, 0) scale(1); }
-}
-.aurora-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(70px);
-  animation: auroraShift 22s ease-in-out infinite;
-  will-change: transform;
-}
-
-@keyframes neonPulse {
-  0%, 100% { box-shadow: 0 0 4px rgba(245,239,226,0.5), 0 0 10px rgba(245,239,226,0.22); }
-  50%       { box-shadow: 0 0 7px rgba(245,239,226,0.75), 0 0 16px rgba(245,239,226,0.35); }
-}
-.neon-pulse { animation: neonPulse 2.4s ease-in-out infinite; }
-
 @keyframes shimmer {
   0%   { background-position: -200% center; }
   100% { background-position: 200% center; }
@@ -191,13 +126,14 @@ button, a {
   transition: opacity .2s ease, transform .3s var(--design-ease), translate .35s var(--design-ease), scale .35s var(--design-ease),
               background-color .25s ease, color .2s ease, box-shadow .3s ease, border-color .3s ease;
 }
-button:active { transform: scale(0.97) !important; }
+button:active:enabled { scale: .98; }
 
-/* ── Hover lift for interactive cards ───────────────────────── */
-button.glass-light:hover {
-  translate: 0 -4px;
-  border-color: var(--design-line-strong);
-  background: rgba(20, 20, 26, .88);
+@media (hover: hover) {
+  button.glass-light:hover {
+    translate: 0 -1px;
+    border-color: var(--ui-line-strong);
+    background: var(--ui-glass-hover);
+  }
 }
 
 /* List item stagger entrance.
@@ -229,27 +165,12 @@ button.glass-light:hover {
   animation: slideInLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* Neon scan line (decorative, top of sidebar) */
-@keyframes scan {
-  0%   { transform: translateY(-100%); opacity: 0; }
-  10%  { opacity: 0.6; }
-  90%  { opacity: 0.6; }
-  100% { transform: translateY(100vh); opacity: 0; }
-}
-
 /* Number appear */
 @keyframes numPop {
   from { opacity: 0; transform: scale(0.92) translateY(3px); }
   to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 .num-pop { animation: numPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
-
-/* Border pulse on focus/active nav — kept subtle */
-@keyframes borderGlow {
-  0%, 100% { box-shadow: 0 0 8px rgba(245,239,226,0.16); }
-  50%       { box-shadow: 0 0 16px rgba(245,239,226,0.3); }
-}
-.glow-active { animation: borderGlow 2.5s ease-in-out infinite; }
 
 /* Confetti particle fall */
 @keyframes confettiFall {
@@ -294,107 +215,73 @@ button.glass-light:hover {
 
 /* ── Utilities ──────────────────────────────────────────────────── */
 @layer utilities {
-
-  /* Gradient text */
   .gradient-text {
-    background: linear-gradient(135deg, white 0%, #e5dccb 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    background: linear-gradient(135deg, var(--ui-text), var(--ui-accent));
     background-clip: text;
+    color: transparent;
   }
 
   .glass, .glass-light, .sheet, .card-gradient {
-    border: 1px solid var(--design-line);
-    background: rgba(12, 12, 16, .86);
+    border: 1px solid var(--ui-line);
+    background: var(--ui-glass);
+    box-shadow: var(--ui-shadow);
   }
 
-  .glass, .glass-light { box-shadow: 0 12px 26px rgba(0, 0, 0, .24); }
   .glass-light { position: relative; }
 
+  .glass-light:is(input, select, textarea) {
+    border-radius: 13px;
+    background: var(--ui-field);
+    box-shadow: none;
+  }
+
   .sheet {
-    border-color: var(--design-line-strong);
-    background: #0a0a0d;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, .54);
+    border-color: var(--ui-line-strong);
+    background: var(--ui-popover);
+    box-shadow: var(--ui-float-shadow);
   }
 
   .card-gradient {
-    background: linear-gradient(155deg, rgba(245, 239, 226, .09), rgba(12, 12, 16, .94) 56%);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+    border-radius: var(--design-radius);
+    background: linear-gradient(135deg, rgb(var(--color-accent) / .12), transparent 65%), var(--ui-glass);
   }
 
-  /* Soft accent border */
-  .glow-border {
-    border: 1px solid rgba(245,239,226,0.28);
-    box-shadow: 0 0 12px rgba(245,239,226,0.08), inset 0 0 12px rgba(245,239,226,0.02);
-  }
+  .neon-left-bar { border-left: 2px solid rgb(var(--color-accent) / .38); padding-left: 12px; }
 
-  /* Accent indicator dot */
-  .neon-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: #f5efe2;
-    box-shadow: 0 0 5px rgba(245,239,226,0.8), 0 0 10px rgba(245,239,226,0.4);
-    flex-shrink: 0;
-  }
-
-  /* Left accent bar for list items */
-  .neon-left-bar {
-    border-left: 2px solid rgba(245,239,226,0.35);
-    padding-left: 12px;
-  }
-
-  /* Accent inset highlight on hover */
   .neon-hover:hover {
-    background: rgba(245,239,226,0.07) !important;
-    border-color: rgba(245,239,226,0.26) !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+    border-color: var(--ui-line-strong);
+    background: var(--ui-glass-hover);
   }
 
-  /* Stat badge — positive */
-  .badge-up {
-    background: rgba(245,239,226,0.12);
-    color: #f5efe2;
-    border: 1px solid rgba(245,239,226,0.22);
+  .badge-up, .badge-down {
+    border-radius: 999px;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 650;
     padding: 2px 7px;
-    border-radius: 6px;
   }
 
-  /* Stat badge — negative */
-  .badge-down {
-    background: rgba(240,100,122,0.10);
-    color: #F58B9A;
-    border: 1px solid rgba(240,100,122,0.22);
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 6px;
-  }
+  .badge-up { background: rgb(var(--color-success) / .12); color: rgb(var(--color-success)); }
+  .badge-down { background: rgb(var(--color-danger) / .12); color: rgb(var(--color-danger)); }
 }
 
-/* ── Mobile refinements ─────────────────────────────────────────── */
 .glass:is(.rounded-xl, .rounded-2xl, .rounded-3xl),
-.glass-light:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[22px\]),
+.glass-light:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[20px\], .rounded-\[22px\]):not(input, select, textarea),
 .card-gradient { border-radius: var(--design-radius); }
 
 .btn-gradient {
   border-radius: 999px;
-  background: var(--design-cream);
-  color: var(--design-ink) !important;
-  font-weight: 700;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+  background: var(--ui-button);
+  color: var(--ui-button-text);
+  font-weight: 650;
+  box-shadow: 0 6px 14px -7px rgb(10 36 53 / .38);
 }
 
 @media (hover: hover) {
   .btn-gradient:hover:enabled, a.btn-gradient:hover {
     translate: 0 -1px;
-    scale: 1.035;
-    background: #fff;
-    box-shadow: 0 0 0 1px #fff, 0 8px 22px rgba(245, 239, 226, .18);
+    background: color-mix(in srgb, var(--ui-button) 86%, var(--ui-accent));
   }
 }
-
 button:is(.w-9, .w-10, .w-11):is(.h-9, .h-10, .h-11):has(> svg:only-child) {
   border-radius: 50%;
 }
@@ -405,7 +292,7 @@ button:is(.w-9, .w-10, .w-11):is(.h-9, .h-10, .h-11):has(> svg:only-child) {
 
   /* iOS Safari zooms the whole page when a focused field is under 16px, and
      never zooms back out. Every input here is text-xs/text-sm, so pin them. */
-  input, select, textarea { font-size: 16px; }
+  input, select, textarea, .glass-light:is(input, select, textarea) { font-size: 16px; }
 
   /* Comfortable thumb targets — 44px is the iOS minimum. */
   nav a, .tap-target { min-height: 44px; }

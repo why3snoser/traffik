@@ -100,7 +100,7 @@ export function CreditCard({
   const faceClass =
     'absolute inset-0 rounded-[24px] overflow-hidden border border-white/10'
   const faceShadow =
-    'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.3), 0 24px 60px -22px rgba(0,0,0,0.8), 0 0 44px rgba(245,239,226,0.16), 0 8px 24px rgba(0,0,0,0.45)'
+    'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.3), 0 24px 60px -22px rgba(0,0,0,0.8), 0 0 44px rgba(198,233,251,0.16), 0 8px 24px rgba(0,0,0,0.45)'
   const hiddenBack = { backfaceVisibility: 'hidden' as const, WebkitBackfaceVisibility: 'hidden' as const }
 
   return (
@@ -111,17 +111,14 @@ export function CreditCard({
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative"
       >
-        {/* Ambient light the card sits in — kept outside the 3D space so the
-            tilt does not drag the glow around with it. Both orbs are the app's
-            accent, not a second hue, so the card does not read as its own brand. */}
-        <div className="absolute -inset-6 pointer-events-none z-0">
+        <div className="absolute inset-x-0 -inset-y-6 sm:-inset-6 pointer-events-none z-0 overflow-hidden sm:overflow-visible">
           <div
             className="absolute -top-2 -right-2 w-32 h-32 rounded-full blur-3xl opacity-60"
-            style={{ background: 'radial-gradient(circle, rgba(245,239,226,0.45) 0%, transparent 70%)' }}
+            style={{ background: 'radial-gradient(circle, var(--chart-line-secondary), transparent 70%)' }}
           />
           <div
             className="absolute -bottom-2 -left-2 w-36 h-36 rounded-full blur-3xl opacity-50"
-            style={{ background: 'radial-gradient(circle, rgba(245,239,226,0.40) 0%, transparent 70%)' }}
+            style={{ background: 'radial-gradient(circle, var(--chart-line-secondary), transparent 70%)' }}
           />
         </div>
 
@@ -156,12 +153,8 @@ export function CreditCard({
                 className={faceClass}
                 style={{
                   ...hiddenBack,
-                  // Graphite base rising into the app accent, rather than the
-                  // reference's violet→pink. Same family as `.card-gradient`
-                  // and the page backdrop, just richer, so the card is the
-                  // brightest thing on the page without being another palette.
                   background:
-                    'linear-gradient(145deg, #26262a 0%, #17181e 26%, #36363b 52%, #62605d 78%, #e5dccb 100%)',
+                    'linear-gradient(145deg, #172d3b, #1f4661 45%, #366884 100%)',
                   boxShadow: faceShadow,
                 }}
               >
@@ -173,21 +166,21 @@ export function CreditCard({
                   className="absolute inset-y-0 w-1/2 pointer-events-none"
                   style={{
                     background:
-                      'linear-gradient(105deg, transparent 0%, rgba(245,239,226,0.13) 50%, transparent 100%)',
+                      'linear-gradient(105deg, transparent 0%, rgba(198,233,251,0.13) 50%, transparent 100%)',
                   }}
                 />
                 {/* Embossed guilloche arcs, the way a real card catches light */}
                 <div
                   className="absolute -right-16 -top-20 w-64 h-64 rounded-full pointer-events-none"
-                  style={{ border: '1px solid rgba(245,239,226,0.13)' }}
+                  style={{ border: '1px solid rgba(198,233,251,0.13)' }}
                 />
                 <div
                   className="absolute -right-8 -bottom-28 w-72 h-72 rounded-full pointer-events-none"
-                  style={{ border: '1px solid rgba(245,239,226,0.08)' }}
+                  style={{ border: '1px solid rgba(198,233,251,0.08)' }}
                 />
                 <div
                   className="absolute inset-0 pointer-events-none"
-                  style={{ background: 'radial-gradient(120% 90% at 15% 0%, rgba(245,239,226,0.14) 0%, transparent 55%)' }}
+                  style={{ background: 'radial-gradient(120% 90% at 15% 0%, rgba(198,233,251,0.14) 0%, transparent 55%)' }}
                 />
 
                 <div className="relative h-full flex flex-col justify-between p-5 md:p-6 text-white">
@@ -259,7 +252,7 @@ export function CreditCard({
                   ...hiddenBack,
                   transform: 'rotateY(180deg)',
                   background:
-                    'linear-gradient(145deg, #202127 0%, #18191d 34%, #2d2e34 68%, #565554 100%)',
+                    'linear-gradient(145deg, #152831, #1b3a4c 53%, #2e5369 100%)',
                   boxShadow: faceShadow,
                 }}
               >

@@ -45,7 +45,7 @@ function Barcode({ value }: { value: string }) {
         aria-hidden
       >
         {bars.map((b, i) => (
-          <rect key={i} x={b.x} y={0} width={b.w} height={52} fill="rgba(244,244,247,0.72)" />
+          <rect key={i} x={b.x} y={0} width={b.w} height={52} fill="var(--ui-text)" />
         ))}
       </svg>
       <span className="text-[9px] tracking-[0.3em] text-text-muted">{value.slice(0, 12).toUpperCase()}</span>
@@ -54,7 +54,7 @@ function Barcode({ value }: { value: string }) {
 }
 
 function DashedLine() {
-  return <div className="w-full border-t-2 border-dashed" style={{ borderColor: 'rgba(245,239,226,0.12)' }} />
+  return <div className="w-full border-t-2 border-dashed" style={{ borderColor: 'var(--ui-line-strong)' }} />
 }
 
 export function PaymentTicket() {
@@ -93,20 +93,15 @@ export function PaymentTicket() {
             onClick={e => e.stopPropagation()}
           >
             <div
-              className="relative rounded-3xl px-5 py-6 sm:px-6 sm:py-7 overflow-hidden"
-              style={{
-                background: 'linear-gradient(160deg, #1e1e25 0%, #16171c 55%, #111217 100%)',
-                border: '1px solid rgba(245,239,226,0.12)',
-                boxShadow: '0 30px 70px -24px rgba(0,0,0,0.85), 0 0 48px rgba(245,239,226,0.16)',
-              }}
+              className="relative rounded-3xl px-5 py-6 sm:px-6 sm:py-7 overflow-hidden sheet"
             >
               {/* Ticket notches — punched out in the page background colour. */}
               <div className="absolute -left-4 top-[47%] w-8 h-8 rounded-full bg-bg" />
               <div className="absolute -right-4 top-[47%] w-8 h-8 rounded-full bg-bg" />
 
               <div className="flex flex-col items-center gap-2.5 sm:gap-3 mb-5 sm:mb-6">
-                <div className="p-2.5 sm:p-3 rounded-full" style={{ background: 'rgba(245,239,226,0.14)' }}>
-                  <CheckCircle2 className="w-7 h-7 sm:w-[30px] sm:h-[30px]" style={{ color: '#f5efe2' }} />
+                <div className="p-2.5 sm:p-3 rounded-full bg-success/15 text-success">
+                  <CheckCircle2 className="w-7 h-7 sm:w-[30px] sm:h-[30px]" />
                 </div>
                 <div className="text-center">
                   <h3 className="text-base sm:text-lg font-bold text-text">{t('ticket_thanks')}</h3>
@@ -125,7 +120,7 @@ export function PaymentTicket() {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1">{t('ticket_amount')}</p>
-                  <p className="text-base font-bold" style={{ color: '#f5efe2' }}>{fmtUsd(ticket.amountUsd)}</p>
+                  <p className="text-base font-bold text-accent-light">{fmtUsd(ticket.amountUsd)}</p>
                   <p className="text-[11px] text-text-muted">{fmtUah(ticket.amountUah)}</p>
                 </div>
                 <div className="col-span-2">

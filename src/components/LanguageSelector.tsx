@@ -69,7 +69,7 @@ export function LanguageSelector() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 top-full mt-2 w-44 z-50 overflow-hidden rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]"
+            className="absolute right-0 top-full mt-2 w-44 z-50 overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-xl shadow-card"
           >
             {LANGUAGES.map(l => {
               const active = l.code === lang
@@ -84,7 +84,7 @@ export function LanguageSelector() {
                     'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors',
                     active
                       ? 'bg-accent/15 font-semibold text-accent-light'
-                      : 'text-text hover:bg-white/5'
+                      : 'text-text hover:bg-text/5'
                   )}
                 >
                   <span className="text-base leading-none">{l.flag}</span>

@@ -144,7 +144,7 @@ const ProductVisual = ({ data, isLeft }: { data: ProductData; isLeft: boolean })
   const layout = resolveGoalImage(data, true)
   const portrait = goalPortraitStyle(data.image)
   const isPhoto = data.imageFit === 'cover' || !!portrait
-  const ringWhite = 'rgba(255, 255, 255, 0.1)'
+  const ringWhite = 'var(--ui-line)'
 
   const motionProps = {
     variants: ANIMATIONS.image(isLeft),
@@ -252,7 +252,7 @@ const ProductVisual = ({ data, isLeft }: { data: ProductData; isLeft: boolean })
         </motion.div>
       </div>
     ) : (
-    <div className={`relative ${GOAL_FRAME_SHOWCASE} rounded-full border border-white/5 shadow-2xl flex items-center justify-center overflow-hidden bg-black/25 backdrop-blur-sm`}>
+    <div className={`relative ${GOAL_FRAME_SHOWCASE} rounded-full border border-border/65 shadow-card flex items-center justify-center overflow-hidden bg-card/50 backdrop-blur-sm`}>
       <motion.div
         animate={{ y: [-10, 10, -10] }}
         transition={{ repeat: Infinity, duration: 6, ease: 'easeInOut' }}
@@ -294,7 +294,7 @@ const ProductVisual = ({ data, isLeft }: { data: ProductData; isLeft: boolean })
       layout="position"
       className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap"
     >
-      <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-zinc-500 bg-zinc-950/80 px-4 py-2 rounded-full border border-white/5 backdrop-blur">
+      <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-text-muted bg-card/80 px-4 py-2 rounded-full border border-border/70 backdrop-blur">
         <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: data.color }} />
         {data.stats.connectionStatus}
       </div>
@@ -316,7 +316,7 @@ const ProductDetails = ({ data, isLeft, t }: { data: ProductData; isLeft: boolea
     >
       <motion.h2
         variants={ANIMATIONS.item}
-        className="text-sm font-bold uppercase tracking-[0.2em] text-zinc-500 mb-2"
+        className="text-sm font-bold uppercase tracking-[0.2em] text-text-muted mb-2"
       >
         {data.label} · {t('goal_kicker')}
       </motion.h2>
@@ -324,12 +324,12 @@ const ProductDetails = ({ data, isLeft, t }: { data: ProductData; isLeft: boolea
         variants={ANIMATIONS.item}
         className="mb-2 flex items-center gap-2 text-4xl font-bold tracking-tight md:text-5xl"
       >
-        <span className="bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">{data.title}</span>
+        <span className="text-text">{data.title}</span>
         {data.showWhiteHeart && <GoalWhiteHeart />}
       </motion.h1>
       <motion.p
         variants={ANIMATIONS.item}
-        className={`text-zinc-400 mb-8 max-w-sm leading-relaxed ${isLeft ? 'mr-auto' : 'ml-auto'}`}
+        className={`text-text-muted mb-8 max-w-sm leading-relaxed ${isLeft ? 'mr-auto' : 'ml-auto'}`}
       >
         {data.description}
       </motion.p>
@@ -337,20 +337,20 @@ const ProductDetails = ({ data, isLeft, t }: { data: ProductData; isLeft: boolea
       {/* Feature Grid */}
       <motion.div
         variants={ANIMATIONS.item}
-        className="w-full space-y-6 bg-zinc-900/40 p-6 rounded-2xl border border-white/5 backdrop-blur-sm"
+        className="w-full space-y-6 p-6 rounded-2xl glass-light"
       >
         {data.features.map((feature, idx) => (
           <div key={feature.label} className="group">
             <div className={`flex items-center justify-between mb-3 text-sm ${flexDirClass}`}>
               <div
-                className={`flex items-center gap-2 ${feature.value > 50 ? 'text-zinc-200' : 'text-zinc-400'}`}
+                className={`flex items-center gap-2 ${feature.value > 50 ? 'text-text' : 'text-text-muted'}`}
               >
                 <feature.icon size={16} style={{ color: feature.value > 50 ? data.color : undefined }} />{' '}
                 <span>{feature.label}</span>
               </div>
-              <span className="font-mono text-xs text-zinc-500">{feature.display}</span>
+              <span className="font-mono text-xs text-text-muted">{feature.display}</span>
             </div>
-            <div className="relative h-2 w-full bg-zinc-800 rounded-full overflow-hidden">
+            <div className="relative h-2 w-full bg-text/10 rounded-full overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${feature.value}%` }}
@@ -363,7 +363,7 @@ const ProductDetails = ({ data, isLeft, t }: { data: ProductData; isLeft: boolea
         ))}
 
         <div className={`pt-4 flex ${isLeft ? 'justify-start' : 'justify-end'}`}>
-          <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300 ${flexDirClass}`}>
+          <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text ${flexDirClass}`}>
             <Wallet size={14} style={{ color: data.color }} />
             <span className="tabular-nums">
               {t('goal_saved_of')(fmtUsd(data.amounts.saved), fmtUsd(data.amounts.target))}
@@ -375,7 +375,7 @@ const ProductDetails = ({ data, isLeft, t }: { data: ProductData; isLeft: boolea
       {/* Progress readout */}
       <motion.div
         variants={ANIMATIONS.item}
-        className={`mt-6 flex items-center gap-3 text-zinc-500 ${flexDirClass}`}
+        className={`mt-6 flex items-center gap-3 text-text-muted ${flexDirClass}`}
       >
         <Gauge size={16} />
         <span className="text-sm font-medium">{t('goal_pct_done')(data.stats.batteryLevel.toFixed(0))}</span>
@@ -403,7 +403,7 @@ const Switcher = ({
     <div className="scroll-row pointer-events-auto py-1">
       <motion.div
         layout
-        className="mx-auto w-max flex items-center gap-1 p-1.5 rounded-full bg-zinc-900/80 backdrop-blur-2xl border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/5"
+        className="mx-auto w-max flex items-center gap-1 p-1.5 rounded-full bg-card/90 backdrop-blur-xl border border-border shadow-card"
       >
         {options.map((opt) => {
           const portrait = goalPortraitStyle(opt.image)
@@ -419,12 +419,12 @@ const Switcher = ({
               {activeId === opt.id && (
                 <motion.div
                   layoutId={surfaceId}
-                  className="absolute inset-0 rounded-full bg-gradient-to-b from-white/10 to-white/5 shadow-inner"
+                  className="absolute inset-0 rounded-full bg-accent/15 shadow-inner"
                   transition={{ type: 'spring', stiffness: 220, damping: 22 }}
                 />
               )}
               <span
-                className={`relative z-10 flex items-center transition-colors duration-300 ${portrait ? 'flex-col gap-0.5 leading-tight' : 'gap-1.5'} ${activeId === opt.id ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
+                className={`relative z-10 flex items-center transition-colors duration-300 ${portrait ? 'flex-col gap-0.5 leading-tight' : 'gap-1.5'} ${activeId === opt.id ? 'text-accent-light' : 'text-text-muted hover:text-text'}`}
               >
                 {opt.image && portrait && (
                   <span className="relative">
@@ -442,7 +442,7 @@ const Switcher = ({
                 <motion.span
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-6 rounded-full bg-gradient-to-r from-transparent via-white/60 to-transparent"
+                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-6 rounded-full bg-gradient-to-r from-transparent via-accent/65 to-transparent"
                 />
               )}
             </motion.button>
@@ -554,7 +554,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
     imagePosition: activeVariant ? activeVariant.imagePosition : current.imagePosition,
     imageFit: activeVariant?.imageFit ?? current.imageFit,
     imageScale: activeVariant ? undefined : current.imageScale,
-    color: activeVariant?.color ?? current.color ?? '#e5dccb',
+    color: activeVariant?.color ?? current.color ?? '#4d95bb',
     stats: {
       connectionStatus: reached ? t('goal_status_reached') : t('goal_status_active'),
       batteryLevel: pct,
@@ -593,7 +593,10 @@ export default function GoalView({ goalId }: { goalId: string }) {
         if (closing) setOpenedGoalId(null)
       }}
       style={{ pointerEvents: closing ? 'none' : undefined }}
-      className="fixed inset-0 z-[60] bg-black text-zinc-100 overflow-hidden selection:bg-zinc-800"
+      role="dialog"
+      aria-modal="true"
+      aria-label={data.title}
+      className="fixed inset-0 z-[60] bg-bg text-text overflow-hidden selection:bg-accent/20"
     >
       <BackgroundGradient isLeft={isLeft} color={data.color} />
 
@@ -606,7 +609,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
         whileHover={{ scale: 1.06 }}
         whileTap={{ scale: 0.95 }}
         style={{ top: 'max(1.5rem, calc(env(safe-area-inset-top, 0px) + 0.5rem))' }}
-        className="absolute right-5 md:right-6 z-50 w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-zinc-300 hover:bg-white/[0.12] hover:text-white hover:border-white/20 transition-colors"
+        className="absolute right-5 md:right-6 z-50 w-11 h-11 rounded-full glass-light flex items-center justify-center text-text-muted hover:text-text hover:border-accent/35 transition-colors"
       >
         <X size={18} />
       </motion.button>

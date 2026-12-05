@@ -86,7 +86,7 @@ export function ScreenTimeCard() {
         {/* ── Left: total + hour-of-day bars ── */}
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2 mb-3">
-            <span className="text-3xl font-bold text-white tabular-nums">
+            <span className="text-3xl font-bold text-text tabular-nums">
               {loading && empty ? '—' : fmtDur(totalMs, true)}
             </span>
             {peakHour !== null && (
@@ -99,9 +99,9 @@ export function ScreenTimeCard() {
           <div className="relative">
             {/* Horizontal guides */}
             <div className="absolute inset-x-0 top-0 h-28 flex flex-col justify-between pointer-events-none">
-              <div className="border-t border-dashed border-white/10" />
-              <div className="border-t border-dashed border-white/10" />
-              <div className="border-t border-dashed border-white/10" />
+              <div className="border-t border-dashed border-border/70" />
+              <div className="border-t border-dashed border-border/70" />
+              <div className="border-t border-dashed border-border/70" />
             </div>
 
             {/* Scale hint — what the tallest bar is worth */}
@@ -133,9 +133,9 @@ export function ScreenTimeCard() {
                       height: `${height * 100}%`,
                       minHeight: ms > 0 ? 3 : 0,
                       background: strong
-                        ? 'linear-gradient(180deg,#f5efe2,#e5dccb)'
-                        : 'rgba(255,255,255,0.12)',
-                      boxShadow: isNow ? '0 0 10px rgba(245,239,226,0.55)' : undefined,
+                        ? 'linear-gradient(180deg,var(--chart-line-secondary),var(--chart-line-primary))'
+                        : 'var(--chart-scale-02)',
+                      boxShadow: isNow ? '0 0 8px var(--chart-line-secondary)' : undefined,
                     }}
                   />
                 )
@@ -172,7 +172,7 @@ export function ScreenTimeCard() {
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.1 + 0.3 }}
-                  className="flex items-center gap-2.5 rounded-xl bg-black/20 px-2 py-2 sm:bg-transparent sm:px-0 sm:py-0"
+                  className="flex items-center gap-2.5 rounded-xl bg-text/5 px-2 py-2 sm:bg-transparent sm:px-0 sm:py-0"
                 >
                   <Icon size={16} className="text-accent-light shrink-0" strokeWidth={2.2} />
                   <div className="min-w-0">
@@ -192,7 +192,7 @@ export function ScreenTimeCard() {
       </div>
 
       {visits > 0 && (
-        <p className="mt-3 pt-3 border-t border-white/5 text-[11px] text-text-muted">
+        <p className="mt-3 pt-3 border-t border-border/60 text-[11px] text-text-muted">
           {t('screen_time_visits')(visits)}
         </p>
       )}

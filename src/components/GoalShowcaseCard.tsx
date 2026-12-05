@@ -27,7 +27,7 @@ interface GoalShowcaseCardProps {
 export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: GoalShowcaseCardProps) {
   const t = useT()
   const pct = Math.min(100, (totalUsd / goal.targetAmount) * 100)
-  const color = goal.color ?? '#e5dccb'
+  const color = goal.color ?? '#4d95bb'
   const showWhiteHeart = goal.id === BUSINKA_GOAL_ID
   const image = resolveGoalImage(goal)
   const { imageUrl } = getGoalMedia(goal)
@@ -40,7 +40,7 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
       onClick={onOpen}
       whileHover={{ y: -3 }}
       transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-      className="group relative w-full text-left overflow-hidden rounded-[26px] border border-white/10 bg-black/30 backdrop-blur-sm p-5 md:p-6 transition-colors hover:border-white/20 cursor-pointer"
+      className="group relative w-full text-left overflow-hidden rounded-[26px] glass-light p-5 md:p-6 transition-colors hover:border-accent/30 cursor-pointer"
     >
       {/* Ambient glow */}
       <motion.div
@@ -90,24 +90,24 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
 
         {/* Content */}
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 mb-1">
+          <p className="text-[10px] uppercase tracking-[0.2em] text-text-muted mb-1">
             {!showWhiteHeart && `${goal.emoji} · `}{t('goal_kicker')}
           </p>
           <h4 className={`flex items-center gap-1 font-bold tracking-tight ${showWhiteHeart ? 'text-lg sm:text-xl md:text-2xl' : 'text-xl md:text-2xl'}`}>
-            <span className="min-w-0 truncate bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">{goal.title}</span>
+            <span className="min-w-0 truncate text-text">{goal.title}</span>
             {showWhiteHeart && <GoalWhiteHeart />}
           </h4>
           {goal.description && (
-            <p className="mt-1 text-sm text-zinc-500 line-clamp-2">{goal.description}</p>
+            <p className="mt-1 text-sm text-text-muted line-clamp-2">{goal.description}</p>
           )}
 
           {/* Mini progress */}
           <div className="mt-3">
             <div className="flex items-center justify-between mb-1.5 text-xs">
-              <span className="text-zinc-500">{t('goal_feat_progress')}</span>
-              <span className="font-mono text-zinc-500">{pct.toFixed(0)}%</span>
+              <span className="text-text-muted">{t('goal_feat_progress')}</span>
+              <span className="font-mono text-text-muted">{pct.toFixed(0)}%</span>
             </div>
-            <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
+            <div className="h-1.5 w-full bg-text/10 rounded-full overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${pct}%` }}
@@ -122,8 +122,8 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
           </div>
 
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-zinc-500 tabular-nums">{fmtUsd(totalUsd)}</span>
-            <span className="flex items-center gap-1 text-xs font-medium text-zinc-400 group-hover:text-white transition-colors">
+            <span className="text-xs text-text-muted tabular-nums">{fmtUsd(totalUsd)}</span>
+            <span className="flex items-center gap-1 text-xs font-medium text-text-muted group-hover:text-accent transition-colors">
               {t('goal_open')}
               <Maximize2 size={12} className="group-hover:scale-110 transition-transform" />
             </span>
@@ -138,7 +138,7 @@ export function GoalShowcaseCard({ goal, totalUsd, fmtUsd, onDelete, onOpen }: G
           e.stopPropagation()
           onDelete(goal.id)
         }}
-        className="absolute top-2.5 right-2.5 w-9 h-9 md:w-7 md:h-7 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:text-red-400 transition-all"
+        className="absolute top-2.5 right-2.5 w-9 h-9 md:w-7 md:h-7 rounded-lg bg-card/80 border border-border/70 flex items-center justify-center text-text-muted opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:text-red-400 transition-all"
       >
         <Trash2 size={14} className="md:w-3 md:h-3" />
       </button>

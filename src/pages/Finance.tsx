@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronUp, ChevronDown, MoreHorizontal, TrendingUp, ArrowRight, ChartColumn } from 'lucide-react'
+import { ChevronUp, ChevronDown, TrendingUp, ArrowRight, ChartColumn } from 'lucide-react'
 import { useStore } from '@/store'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah } from '@/types'
 import { useNavigate } from 'react-router-dom'
@@ -63,36 +63,37 @@ export default function Finance() {
   const asOf = new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
-    <div className="design-wide px-4 pt-6 pb-28 md:pb-8 md:px-8 w-full mx-auto">
+    <div className="design-wide pb-28 md:pb-9">
+      <div className="design-section-heading">
+        <h1 className="display-title">{t('nav_finance')}</h1>
+      </div>
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-5">
         {/* ── Header — portfolio gain ─────────────────────────────────── */}
-        <motion.div variants={itemVariants} className="design-finance-summary glass-light p-5 sm:p-8 relative overflow-hidden">
-          <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(245,239,226,0.14) 0%, transparent 65%)' }} />
+        <motion.div variants={itemVariants} className="design-finance-summary card-gradient p-5 sm:p-7">
 
           <div className="relative flex flex-col sm:flex-row justify-between items-start sm:items-center">
             <div>
-              <p className="text-xs uppercase tracking-widest text-text-muted mb-1">{t('fin_total_income')}</p>
-              <h2 className="design-balance font-bold tracking-tight text-white num-pop tabular-nums">
+              <p className="text-sm font-semibold text-text-muted mb-1">{t('fin_total_income')}</p>
+              <h2 className="design-balance font-bold tracking-tight text-text num-pop tabular-nums">
                 {fmtUsd(stats.total)}
               </h2>
               <div className={`mt-1.5 flex items-center gap-1.5 text-sm font-medium ${isPositive ? 'text-success' : 'text-danger'}`}>
                 {isPositive ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                +{fmtUsd(stats.today)} <span className="text-text-muted">{t('fin_today_suffix')}</span>
+                {isPositive ? '+' : ''}{fmtUsd(stats.today)} <span className="text-text-muted">{t('fin_today_suffix')}</span>
               </div>
             </div>
             <p className="text-xs text-text-muted mt-2 sm:mt-0">{t('fin_as_of')(asOf)}</p>
           </div>
 
           {/* Mini stat row */}
-          <div className="relative grid grid-cols-3 gap-2 mt-5">
+          <div className="relative grid grid-cols-2 gap-2.5 mt-5">
             {[
               { label: t('stat_week'), usd: stats.week },
               { label: t('stat_month'), usd: stats.month },
-              { label: t('stat_all_time'), usd: stats.total },
             ].map(({ label, usd }) => (
-              <div key={label} className="rounded-xl px-2 sm:px-3 py-2.5 text-center" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <p className="text-[9px] uppercase tracking-widest text-text-muted mb-1">{label}</p>
-                <p className="text-[13px] sm:text-sm font-bold text-white tabular-nums">{fmtUsd(usd)}</p>
+              <div key={label} className="rounded-2xl bg-card/60 border border-border/70 px-3 py-2.5">
+                <p className="text-xs font-medium text-text-muted mb-1">{label}</p>
+                <p className="text-[13px] sm:text-sm font-bold text-text tabular-nums">{fmtUsd(usd)}</p>
               </div>
             ))}
           </div>
@@ -103,15 +104,10 @@ export default function Finance() {
           {/* ── Holdings — workers ────────────────────────────────────── */}
           {activeWorkers.length > 0 && (
             <motion.div variants={itemVariants} className="glass-light rounded-[20px] p-5">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-base font-semibold text-text">{t('fin_members')}</h3>
-                <button className="text-text-muted hover:text-text">
-                  <MoreHorizontal className="h-5 w-5" />
-                </button>
-              </div>
+              <h3 className="text-base font-semibold text-text mb-1">{t('fin_members')}</h3>
               <p className="text-xs text-text-muted mb-2">{t('fin_per_member')}</p>
 
-              <div className="divide-y divide-white/[0.05]">
+              <div className="divide-y divide-border/65">
                 {activeWorkers.map(w => {
                   const usd = rubToUsd(w.totalProfit, r2u)
                   const uah = usdToUah(usd, u2ua)
@@ -146,12 +142,12 @@ export default function Finance() {
                       {/* Revenue-share bar — relative to the top member, so the
                           list reads as a mini leaderboard instead of a flat list. */}
                       {maxWorkerUsd > 0 && (
-                        <div className="mt-2.5 h-[3px] rounded-full bg-white/[0.05] overflow-hidden">
+                        <div className="mt-2.5 h-[3px] rounded-full bg-text/5 overflow-hidden">
                           <div
                             className="h-full rounded-full"
                             style={{
                               width: `${Math.max(6, (usd / maxWorkerUsd) * 100)}%`,
-                              background: 'linear-gradient(90deg, rgba(245,239,226,0.85), rgba(245,239,226,0.45))',
+                              background: 'linear-gradient(90deg, var(--ui-accent), rgb(var(--color-accent) / .38))',
                             }}
                           />
                         </div>
@@ -167,7 +163,7 @@ export default function Finance() {
           <motion.div variants={itemVariants} className="glass-light rounded-[20px] p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-text">{t('fin_history')}</h3>
-              <span className="text-xs text-text-muted bg-white/[0.04] border border-white/10 px-2 py-1 rounded-lg tabular-nums">
+              <span className="text-xs text-text-muted bg-text/5 border border-border/60 px-2 py-1 rounded-lg tabular-nums">
                 {t('fin_records')(profits.length)}
               </span>
             </div>
@@ -193,7 +189,7 @@ export default function Finance() {
             {recent.length > 0 && (
               <button
                 onClick={() => navigate('/stats')}
-                className="group w-full flex items-center justify-center gap-1.5 mt-4 pt-3 border-t border-white/[0.05] text-sm font-semibold text-accent-light"
+                className="group w-full flex items-center justify-center gap-1.5 mt-4 pt-3 border-t border-border/70 text-sm font-semibold text-accent-light"
               >
                 {t('fin_analytics')}
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />

@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useDragControls } from 'framer-motion'
 import { X } from 'lucide-react'
+import { useT } from '@/i18n'
 import { lockBodyScroll, unlockBodyScroll } from '@/lib/bodyScrollLock'
 
 /**
@@ -60,6 +61,8 @@ export function BottomSheet({
   centerOnDesktop = false,
 }: BottomSheetProps) {
   const dragControls = useDragControls()
+  const t = useT()
+  const titleId = useId()
   const viewportRef = useVisualViewport(open)
 
   // An inline arrow from the call site changes identity every render, which would
@@ -105,6 +108,7 @@ export function BottomSheet({
           <motion.div
             role="dialog"
             aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
             className={`relative w-full ${widthClass} sheet flex flex-col rounded-t-3xl ${
               centerOnDesktop ? 'md:rounded-3xl md:mx-4' : ''
             }`}
@@ -132,14 +136,14 @@ export function BottomSheet({
               style={{ touchAction: 'none' }}
               onPointerDown={e => dragControls.start(e)}
             >
-              <div className="w-10 h-1.5 bg-white/20 rounded-full mx-auto" />
+              <div className="w-10 h-1.5 bg-text/20 rounded-full mx-auto" />
               {title && (
                 <div className="flex items-center justify-between gap-3 mt-4">
-                  <h3 className="text-lg font-bold text-white truncate">{title}</h3>
+                  <h3 id={titleId} className="text-lg font-bold text-text truncate">{title}</h3>
                   <button
                     onClick={onClose}
-                    aria-label="Close"
-                    className="flex-shrink-0 w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-text-muted hover:text-text hover:bg-white/5"
+                    aria-label={t('goal_close')}
+                    className="flex-shrink-0 w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-text-muted hover:text-text hover:bg-text/5"
                     onPointerDown={e => e.stopPropagation()}
                   >
                     <X size={18} />
@@ -163,7 +167,7 @@ export function BottomSheet({
 
             {footer && (
               <div
-                className="flex-shrink-0 px-6 pt-3 border-t border-white/[0.06]"
+                className="flex-shrink-0 px-6 pt-3 border-t border-border/70"
                 style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 0px))' }}
               >
                 {footer}
