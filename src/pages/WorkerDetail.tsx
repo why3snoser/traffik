@@ -8,6 +8,7 @@ import WorkerTimer from '@/components/WorkerTimer'
 import { WorkerProfitCard } from '@/components/WorkerProfitCard'
 import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { BottomSheet } from '@/components/BottomSheet'
+import { LiveSoftProfiles } from '@/components/LiveSoftProfiles'
 import { startOf } from '@/lib/dates'
 
 export default function WorkerDetail() {
@@ -18,17 +19,12 @@ export default function WorkerDetail() {
   const profitLabels = useProfitLabels()
   const { workers, anketas, profits, deleteWorker, updateWorker, setWorkerAvatar, profile } = useStore()
   const [tab, setTab] = useState<'anketas' | 'profits'>('anketas')
-  /* Declared above the `if (!worker)` early return below. That return already
-     sits ahead of this file's useMemo calls, so any hook added underneath it
-     would widen an existing hook-order violation. */
   const [editOpen, setEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
   const [editAvatar, setEditAvatar] = useState('')
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
 
   const worker = workers.find(w => w.id === id)
-  if (!worker) return <div className="p-8 text-text-muted">{t('not_found')}</div>
-
   const myAnketas = anketas.filter(a => a.workerId === id)
   const myProfits = profits.filter(p => p.workerId === id)
 
@@ -38,16 +34,9 @@ export default function WorkerDetail() {
     return {
       week: myProfits.filter(p => new Date(p.createdAt).getTime() >= weekStart).reduce((s, p) => s + p.myShare, 0),
       month: myProfits.filter(p => new Date(p.createdAt).getTime() >= monthStart).reduce((s, p) => s + p.myShare, 0),
-      total: worker.totalProfit,
+      total: worker?.totalProfit ?? 0,
     }
   }, [myProfits, worker])
-
-  const handleDelete = () => {
-    if (confirm(t('worker_delete_confirm')(worker.name))) {
-      deleteWorker(worker.id)
-      navigate('/')
-    }
-  }
 
   const grouped = useMemo(() => {
     const map = new Map<string, typeof myProfits>()
@@ -58,6 +47,15 @@ export default function WorkerDetail() {
     })
     return Array.from(map.entries())
   }, [myProfits, locale])
+
+  if (!worker) return <div className="p-8 text-text-muted">{t('not_found')}</div>
+
+  const handleDelete = () => {
+    if (confirm(t('worker_delete_confirm')(worker.name))) {
+      deleteWorker(worker.id)
+      navigate('/')
+    }
+  }
 
   return (
     <div className="pb-28 md:pb-8 w-full max-w-3xl mx-auto md:px-8">
@@ -135,6 +133,7 @@ export default function WorkerDetail() {
       <div className="px-4 md:px-0">
         {tab === 'anketas' && (
           <>
+            <LiveSoftProfiles key={worker.id} workerId={worker.id} />
             <button onClick={() => navigate(`/workers/${id}/anketas/new`)}
               className="w-full flex items-center justify-center gap-2 border border-dashed border-border rounded-2xl py-3 text-text-muted text-sm hover:border-accent hover:text-accent transition-colors mb-3">
               <Plus size={16} />
