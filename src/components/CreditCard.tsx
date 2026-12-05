@@ -100,7 +100,7 @@ export function CreditCard({
   const faceClass =
     'absolute inset-0 rounded-[24px] overflow-hidden border border-white/10'
   const faceShadow =
-    'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.3), 0 24px 60px -22px rgba(0,0,0,0.8), 0 0 44px rgba(198,233,251,0.16), 0 8px 24px rgba(0,0,0,0.45)'
+    'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.3), 0 24px 60px -22px rgba(0,0,0,0.8), 0 0 44px rgba(245,245,240,0.16), 0 8px 24px rgba(0,0,0,0.45)'
   const hiddenBack = { backfaceVisibility: 'hidden' as const, WebkitBackfaceVisibility: 'hidden' as const }
 
   return (
@@ -154,7 +154,7 @@ export function CreditCard({
                 style={{
                   ...hiddenBack,
                   background:
-                    'linear-gradient(145deg, #172d3b, #1f4661 45%, #366884 100%)',
+                    'linear-gradient(145deg, #171717, #292929 45%, #50504e 100%)',
                   boxShadow: faceShadow,
                 }}
               >
@@ -166,21 +166,21 @@ export function CreditCard({
                   className="absolute inset-y-0 w-1/2 pointer-events-none"
                   style={{
                     background:
-                      'linear-gradient(105deg, transparent 0%, rgba(198,233,251,0.13) 50%, transparent 100%)',
+                      'linear-gradient(105deg, transparent 0%, rgba(245,245,240,0.13) 50%, transparent 100%)',
                   }}
                 />
                 {/* Embossed guilloche arcs, the way a real card catches light */}
                 <div
                   className="absolute -right-16 -top-20 w-64 h-64 rounded-full pointer-events-none"
-                  style={{ border: '1px solid rgba(198,233,251,0.13)' }}
+                  style={{ border: '1px solid rgba(245,245,240,0.13)' }}
                 />
                 <div
                   className="absolute -right-8 -bottom-28 w-72 h-72 rounded-full pointer-events-none"
-                  style={{ border: '1px solid rgba(198,233,251,0.08)' }}
+                  style={{ border: '1px solid rgba(245,245,240,0.08)' }}
                 />
                 <div
                   className="absolute inset-0 pointer-events-none"
-                  style={{ background: 'radial-gradient(120% 90% at 15% 0%, rgba(198,233,251,0.14) 0%, transparent 55%)' }}
+                  style={{ background: 'radial-gradient(120% 90% at 15% 0%, rgba(245,245,240,0.14) 0%, transparent 55%)' }}
                 />
 
                 <div className="relative h-full flex flex-col justify-between p-5 md:p-6 text-white">
@@ -252,7 +252,7 @@ export function CreditCard({
                   ...hiddenBack,
                   transform: 'rotateY(180deg)',
                   background:
-                    'linear-gradient(145deg, #152831, #1b3a4c 53%, #2e5369 100%)',
+                    'linear-gradient(145deg, #151515, #212121 53%, #424240 100%)',
                   boxShadow: faceShadow,
                 }}
               >

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
-import { WorkspaceDock, WorkspaceHeader } from '@/components/WorkspaceNavigation'
+import { WorkspaceNavigation } from '@/components/WorkspaceNavigation'
 import DesignPage from '@/design/DesignPage'
 import GoalView from '@/components/GoalView'
 import { PaymentTicket } from '@/components/PaymentTicket'
@@ -37,7 +37,7 @@ export default function App() {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111b22' : '#e8eef1')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b0b0b' : '#efefed')
     try {
       localStorage.setItem(themeStorageKey, dark ? 'dark' : 'light')
     } catch {
@@ -48,8 +48,13 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
   useEffect(() => {
-    if (navigationType !== 'POP') window.scrollTo(0, 0)
-  }, [location.pathname, navigationType])
+    if (!initialized) return
+    if (location.hash === '#members') {
+      document.getElementById('members')?.scrollIntoView()
+    } else if (navigationType !== 'POP') {
+      window.scrollTo(0, 0)
+    }
+  }, [initialized, location.pathname, location.hash, navigationType])
 
   useEffect(() => {
     initialize()
@@ -73,7 +78,7 @@ export default function App() {
       <div className="min-h-dvh">
         <div className="design-mesh" aria-hidden="true"><i /><i /><i /></div>
         <div className="design-content">
-          <WorkspaceHeader />
+          <WorkspaceNavigation dark={dark} toggleTheme={() => setDark(value => !value)} />
           <DesignPage key={location.pathname}>
             <Routes>
               <Route path="/" element={<Workers />} />
@@ -83,12 +88,11 @@ export default function App() {
               <Route path="/anketas/:id" element={<AnketaDetail />} />
               <Route path="/anketas/:id/edit" element={<AnketaForm />} />
               <Route path="/finance" element={<Finance />} />
-              <Route path="/profile" element={<Profile />} />
+              <Route path="/profile" element={<Profile dark={dark} setDark={setDark} />} />
               <Route path="/stats" element={<Stats />} />
             </Routes>
           </DesignPage>
         </div>
-        <WorkspaceDock dark={dark} toggleTheme={() => setDark(value => !value)} />
         {openedGoalId && <GoalView goalId={openedGoalId} />}
         <PaymentTicket />
       </div>

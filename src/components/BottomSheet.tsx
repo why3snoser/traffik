@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useDragControls } from 'framer-motion'
 import { X } from 'lucide-react'
@@ -49,6 +49,7 @@ export type BottomSheetProps = {
   maxWidth?: 'md' | 'lg'
   /** Renders as a centred dialog from `md` up instead of an edge-to-edge sheet. */
   centerOnDesktop?: boolean
+  sideOnDesktop?: boolean
 }
 
 export function BottomSheet({
@@ -59,11 +60,23 @@ export function BottomSheet({
   footer,
   maxWidth = 'lg',
   centerOnDesktop = false,
+  sideOnDesktop = false,
 }: BottomSheetProps) {
   const dragControls = useDragControls()
   const t = useT()
   const titleId = useId()
   const viewportRef = useVisualViewport(open)
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 881px)').matches)
+  const side = sideOnDesktop && desktop
+
+  useEffect(() => {
+    if (!sideOnDesktop || !open) return
+    const query = window.matchMedia('(min-width: 881px)')
+    const update = () => setDesktop(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [sideOnDesktop, open])
 
   // An inline arrow from the call site changes identity every render, which would
   // thrash the lock/unlock effect below.
@@ -91,13 +104,13 @@ export function BottomSheet({
         <div
           ref={viewportRef}
           /* Above BottomNav (40) and page modals (50), below the goal overlay (60). */
-          className={`fixed inset-x-0 top-0 z-[55] flex justify-center ${
-            centerOnDesktop ? 'items-end md:items-center' : 'items-end'
+          className={`fixed inset-x-0 top-0 z-[55] flex ${
+            side ? 'items-stretch justify-end p-3' : centerOnDesktop ? 'items-end md:items-center justify-center' : 'items-end justify-center'
           }`}
           style={{ height: '100dvh' }}
         >
           <motion.div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -110,16 +123,16 @@ export function BottomSheet({
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}
             className={`relative w-full ${widthClass} sheet flex flex-col rounded-t-3xl ${
-              centerOnDesktop ? 'md:rounded-3xl md:mx-4' : ''
+              side ? 'workspace-side-sheet' : centerOnDesktop ? 'md:rounded-3xl md:mx-4' : ''
             }`}
             /* Not 100% — leaving a strip of backdrop keeps tap-outside-to-close
                discoverable and signals there is a page underneath. */
-            style={{ maxHeight: '92%', touchAction: 'none' }}
-            initial={{ y: '100%', opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0 }}
-            transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.7 }}
-            drag="y"
+            style={{ maxHeight: side ? '100%' : '92%', touchAction: side ? 'auto' : 'none' }}
+            initial={{ x: side ? '105%' : 0, y: side ? 0 : '100%', opacity: 0 }}
+            animate={{ x: 0, y: 0, opacity: 1 }}
+            exit={{ x: side ? '105%' : 0, y: side ? 0 : '100%', opacity: 0 }}
+            transition={side ? { duration: .48, ease: [0.16, 1, 0.3, 1] } : { type: 'spring', damping: 32, stiffness: 340, mass: 0.7 }}
+            drag={side ? false : 'y'}
             dragControls={dragControls}
             /* Drag starts only from the grabber. Listening on the whole sheet would
                swallow the scroll gesture inside the content area. */
@@ -132,13 +145,13 @@ export function BottomSheet({
           >
             {/* Grab area — the handle and the title row both drag the sheet. */}
             <div
-              className="flex-shrink-0 px-6 pt-3 cursor-grab active:cursor-grabbing"
+              className={side ? 'workspace-side-sheet-head' : 'flex-shrink-0 px-6 pt-3 cursor-grab active:cursor-grabbing'}
               style={{ touchAction: 'none' }}
-              onPointerDown={e => dragControls.start(e)}
+              onPointerDown={side ? undefined : e => dragControls.start(e)}
             >
-              <div className="w-10 h-1.5 bg-text/20 rounded-full mx-auto" />
+              {!side && <div className="w-10 h-1.5 bg-text/20 rounded-full mx-auto" />}
               {title && (
-                <div className="flex items-center justify-between gap-3 mt-4">
+                <div className={side ? "flex items-center justify-between gap-3" : "flex items-center justify-between gap-3 mt-4"}>
                   <h3 id={titleId} className="text-lg font-bold text-text truncate">{title}</h3>
                   <button
                     onClick={onClose}

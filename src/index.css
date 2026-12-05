@@ -25,11 +25,11 @@
   --chart-segment-background: var(--ui-well);
   --chart-segment-line: rgb(var(--color-accent) / .35);
   --chart-brush-border: rgb(var(--color-accent) / .5);
-  --chart-scale-01: var(--ui-well);
-  --chart-scale-02: rgb(var(--color-accent) / .26);
-  --chart-scale-03: rgb(var(--color-accent) / .49);
-  --chart-scale-04: rgb(var(--color-accent) / .74);
-  --chart-scale-05: var(--ui-accent);
+  --chart-scale-01: var(--heat-0);
+  --chart-scale-02: var(--heat-1);
+  --chart-scale-03: var(--heat-2);
+  --chart-scale-04: var(--heat-3);
+  --chart-scale-05: var(--heat-4);
   --chart-scale-pattern-color: var(--ui-accent);
 }
 
@@ -44,7 +44,9 @@ html, body { height: 100%; }
 body {
   background-color: rgb(var(--color-bg));
   color: var(--ui-text);
-  font-family: Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: Urbanist, Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

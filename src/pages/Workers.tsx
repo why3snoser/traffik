@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowUpRight, ChevronDown, Pencil, Plus, Search, Users } from 'lucide-react'
+import { ChevronDown, Pencil, Search, Users } from 'lucide-react'
 import { useStore } from '@/store'
 import { BottomSheet } from '@/components/BottomSheet'
 import { WorkerRankBadge } from '@/components/WorkerRankBadge'
@@ -13,6 +13,7 @@ type SortOrder = 'income' | 'name' | 'recent'
 
 export default function Workers() {
   const workers = useStore(s => s.workers)
+  const profits = useStore(s => s.profits)
   const addWorker = useStore(s => s.addWorker)
   const setWorkerAvatar = useStore(s => s.setWorkerAvatar)
   const { rubToUsd: fromRub, usdToUah: toUah } = useStore(s => s.profile.settings)
@@ -55,98 +56,106 @@ export default function Workers() {
     return matching.sort((a, b) => b.totalProfit - a.totalProfit)
   }, [workers, query, sort, locale])
 
+  const profitCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const profit of profits) counts.set(profit.workerId, (counts.get(profit.workerId) ?? 0) + 1)
+    return counts
+  }, [profits])
+  const dateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+
   return (
     <div className="design-wide pb-28 md:pb-9">
-      <div className="design-section-heading">
-        <div>
-          <h1 className="display-title">{t('workers_title')}</h1>
-          <p>{t('workers_count')(workers.length)}</p>
-        </div>
-        <button type="button" onClick={() => setShowAdd(true)} className="btn-gradient inline-flex items-center gap-2">
-          <Plus size={17} aria-hidden="true" />
-          {t('workers_new')}
-        </button>
-      </div>
+      <WorkersOverview onAdd={() => setShowAdd(true)} />
 
-      <WorkersOverview />
-
-      <section className="worker-directory glass-light design-reveal">
+      <section id="members" className="worker-directory design-reveal">
         <div className="worker-directory-header">
           <h2>{t('workers_directory')}</h2>
-          {workers.length > 0 && (
-            <div className="worker-directory-controls">
-              <label className="worker-filter">
-                <Search size={15} aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label={t('workers_search')}
-                  placeholder={t('workers_search')}
-                  value={query}
-                  onChange={event => setQuery(event.target.value)}
-                />
-              </label>
-              <div className="worker-sort">
-                <select aria-label={t('workers_sort')} value={sort} onChange={event => setSort(event.target.value as SortOrder)}>
-                  <option value="income">{t('workers_sort_income')}</option>
-                  <option value="name">{t('workers_sort_name')}</option>
-                  <option value="recent">{t('workers_sort_recent')}</option>
-                </select>
-                <ChevronDown size={14} aria-hidden="true" />
-              </div>
-            </div>
-          )}
         </div>
-
-        {workers.length === 0 ? (
-          <div className="worker-directory-empty">
-            <span className="worker-directory-empty-icon"><Users size={23} aria-hidden="true" /></span>
-            <div>
-              <p className="font-semibold text-text">{t('workers_empty_title')}</p>
-              <p className="mt-1">{t('workers_empty_hint')}</p>
+        {workers.length > 0 && (
+          <div className="worker-directory-controls mb-4">
+            <label className="worker-filter">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={t('workers_search')}
+                placeholder={t('workers_search')}
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+              />
+            </label>
+            <div className="worker-sort">
+              <select aria-label={t('workers_sort')} value={sort} onChange={event => setSort(event.target.value as SortOrder)}>
+                <option value="income">{t('workers_sort_income')}</option>
+                <option value="name">{t('workers_sort_name')}</option>
+                <option value="recent">{t('workers_sort_recent')}</option>
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
             </div>
-          </div>
-        ) : visibleWorkers.length === 0 ? (
-          <p className="worker-directory-empty" role="status">{t('search_empty')}</p>
-        ) : (
-          <div className="worker-directory-grid">
-            {visibleWorkers.map(worker => {
-              const usd = rubToUsd(worker.totalProfit, fromRub)
-              const uah = usdToUah(usd, toUah)
-              return (
-                <article key={worker.id} className="worker-directory-card">
-                  <Link to={`/workers/${worker.id}`} className="worker-directory-link">
-                    <span className="worker-directory-avatar" aria-hidden="true">
-                      {worker.avatarUrl
-                        ? <img src={worker.avatarUrl} alt="" loading="lazy" />
-                        : worker.emoji || DEFAULT_WORKER_EMOJI}
-                    </span>
-                    <span className="worker-directory-info">
-                      <span className="worker-directory-name">
-                        <strong>{worker.name}</strong>
-                        <WorkerRankBadge totalUah={uah} />
-                      </span>
-                      {worker.totalProfit > 0 ? (
-                        <span className="worker-directory-income">
-                          <b>{fmtUsd(usd)}</b><span>{fmtUah(uah)}</span>
-                        </span>
-                      ) : <span className="text-xs text-text-muted">{t('workers_no_profits')}</span>}
-                    </span>
-                    <ArrowUpRight size={16} className="worker-directory-arrow" aria-hidden="true" />
-                  </Link>
-                  <button
-                    type="button"
-                    className="worker-directory-edit"
-                    aria-label={`${t('avatar_edit')} (${worker.name})`}
-                    title={t('avatar_edit')}
-                    onClick={() => { setEditAvatarId(worker.id); setEditAvatarUrl(worker.avatarUrl ?? '') }}
-                  >
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                </article>
-              )
-            })}
           </div>
         )}
+
+        <div className="workspace-table-shell">
+          {workers.length === 0 ? (
+            <div className="worker-directory-empty">
+              <span className="worker-directory-empty-icon"><Users size={23} aria-hidden="true" /></span>
+              <div>
+                <p className="font-semibold text-text">{t('workers_empty_title')}</p>
+                <p className="mt-1">{t('workers_empty_hint')}</p>
+              </div>
+            </div>
+          ) : visibleWorkers.length === 0 ? (
+            <p className="worker-directory-empty" role="status">{t('search_empty')}</p>
+          ) : (
+            <table className="workspace-table" aria-label={t('workers_directory')}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('finance_member')}</th>
+                  <th scope="col" className="table-wide">{t('finance_date')}</th>
+                  <th scope="col" className="num table-narrow-hide">{t('dashboard_record_count')}</th>
+                  <th scope="col" className="num">{t('stats_earnings')}</th>
+                  <th scope="col"><span className="sr-only">{t('avatar_edit')}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleWorkers.map(worker => {
+                  const usd = rubToUsd(worker.totalProfit, fromRub)
+                  const uah = usdToUah(usd, toUah)
+                  const created = new Date(worker.createdAt)
+                  return (
+                    <tr key={worker.id}>
+                      <td>
+                        <Link to={`/workers/${worker.id}`} className="worker-directory-link">
+                          <span className="workspace-avatar" aria-hidden="true">
+                            {worker.avatarUrl ? <img src={worker.avatarUrl} alt="" loading="lazy" /> : worker.emoji || DEFAULT_WORKER_EMOJI}
+                          </span>
+                          <strong>{worker.name}</strong>
+                          <WorkerRankBadge totalUah={uah} />
+                        </Link>
+                      </td>
+                      <td className="table-wide">{Number.isFinite(created.getTime()) ? dateFormat.format(created) : '—'}</td>
+                      <td className="num table-narrow-hide">{profitCounts.get(worker.id) ?? 0}</td>
+                      <td className="num">
+                        <b className="block">{fmtUsd(usd)}</b>
+                        <small>{worker.totalProfit > 0 ? fmtUah(uah) : t('workers_no_profits')}</small>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="worker-directory-edit"
+                          aria-label={`${t('avatar_edit')} (${worker.name})`}
+                          title={t('avatar_edit')}
+                          onClick={() => { setEditAvatarId(worker.id); setEditAvatarUrl(worker.avatarUrl ?? '') }}
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </section>
 
       <BottomSheet
@@ -154,7 +163,7 @@ export default function Workers() {
         onClose={() => setEditAvatarId(null)}
         title={t('avatar_title')}
         maxWidth="md"
-        centerOnDesktop
+        sideOnDesktop
         footer={(
           <button
             type="button"
@@ -183,7 +192,7 @@ export default function Workers() {
         onClose={() => setShowAdd(false)}
         title={t('workers_new')}
         maxWidth="md"
-        centerOnDesktop
+        sideOnDesktop
         footer={(
           <button type="button" onClick={handleAdd} disabled={!name.trim() || saving}
             className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40">

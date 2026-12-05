@@ -20,7 +20,7 @@ export default {
         'text-muted': 'rgb(var(--color-muted) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['Onest', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+        sans: ['Urbanist', 'Onest', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
         'gradient-accent': 'linear-gradient(135deg, var(--ui-accent), rgb(var(--color-accent-light)))',

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { motion } from 'framer-motion'
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUpRight, BarChart3, Gem, Moon, Search, Sun, UserRound, Users, Wallet, X } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { INTL_LOCALE, useLang, useT } from '@/i18n'
@@ -103,7 +102,7 @@ function WorkspaceSearch() {
     <div className="workspace-search">
       <button
         type="button"
-        className="workspace-search-trigger"
+        className="workspace-dock-item"
         aria-haspopup="dialog"
         aria-controls={`${id}-dialog`}
         aria-expanded={open}
@@ -111,9 +110,8 @@ function WorkspaceSearch() {
         aria-label={t('search')}
         onClick={openFinder}
       >
-        <Search size={17} aria-hidden="true" />
-        <span>{t('search')}</span>
-        <kbd>{shortcut}</kbd>
+        <Search size={16} strokeWidth={1.65} aria-hidden="true" />
+        <span className="workspace-dock-label" aria-hidden="true">{t('search')} <kbd>{shortcut}</kbd></span>
       </button>
       <dialog
         ref={dialog}
@@ -173,70 +171,131 @@ function WorkspaceSearch() {
   )
 }
 
-export function WorkspaceHeader() {
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toLocaleUpperCase()
+}
+
+function WorkspaceTabs({ active }: { active?: string }) {
   const t = useT()
-  const totalRub = useStore(s => s.workers).reduce((sum, worker) => sum + worker.totalProfit, 0)
-  const rubRate = useStore(s => s.profile.settings.rubToUsd)
+  const track = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const element = track.current
+    if (!element) return
+    const activeLink = element.querySelector<HTMLAnchorElement>(':scope > [aria-current]')
+    if (!activeLink) {
+      delete element.dataset.ready
+      return
+    }
+
+    function measure() {
+      if (!element || !activeLink) return
+      const padding = parseFloat(getComputedStyle(element).paddingLeft)
+      const start = activeLink.offsetLeft - padding
+      element.style.setProperty('--tab-offset', `${start}px`)
+      element.style.setProperty('--tab-edge', `${start + activeLink.offsetWidth}px`)
+    }
+
+    measure()
+    element.dataset.ready = ''
+    activeLink.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    observer.observe(activeLink)
+    return () => observer.disconnect()
+  }, [active])
 
   return (
-    <header className="design-toolbar">
-      <Link to="/" className="design-brand">
-        <span className="design-brand-mark" aria-hidden="true"><Gem size={20} strokeWidth={1.8} /></span>
-        <span className="min-w-0">
-          <strong className="design-brand-name">Traffik</strong>
-          <span className="design-brand-tagline">{t('sidebar_tagline')}</span>
-        </span>
-      </Link>
-      <WorkspaceSearch />
-      <Link className="design-toolbar-total" to="/finance">
-        <span className="design-toolbar-total-icon" aria-hidden="true"><Wallet size={17} /></span>
-        <span className="min-w-0">
-          <span className="design-toolbar-label">{t('total_earned')}</span>
-          <strong className="block tabular-nums">{fmtUsd(rubToUsd(totalRub, rubRate))}</strong>
-        </span>
-      </Link>
-    </header>
+    <nav className="workspace-tabs" aria-label={t('nav_workspace')}>
+      <div ref={track} className="workspace-tabs-track">
+        {sections.map(({ href, label }) => (
+          <Link key={href} to={href} className="workspace-tab" aria-current={href === active ? 'page' : undefined}>
+            {t(label)}
+          </Link>
+        ))}
+        <div className="workspace-tab-pill" aria-hidden="true">
+          {sections.map(({ href, label }) => <span key={href} className="workspace-tab">{t(label)}</span>)}
+        </div>
+      </div>
+    </nav>
   )
 }
 
-export function WorkspaceDock({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
+export function WorkspacePageHeading({ title, status, children }: { title: string; status?: string; children?: ReactNode }) {
+  return (
+    <div className="design-section-heading">
+      <h1 className="display-title">{title}</h1>
+      {children ?? (status && <span className="workspace-page-badge">{status}</span>)}
+    </div>
+  )
+}
+
+export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
   const t = useT()
   const { pathname } = useLocation()
   const current = pathname.replace(/\/+$/, '') || '/'
   const memberDetail = current.startsWith('/workers/') || current.startsWith('/anketas/')
+  const active = memberDetail ? '/' : sections.find(section => section.href === current)?.href
+  const workers = useStore(s => s.workers)
+  const profile = useStore(s => s.profile)
+  const totalRub = workers.reduce((sum, worker) => sum + worker.totalProfit, 0)
+  const incomeLabel = `${t('total_earned')} ${fmtUsd(rubToUsd(totalRub, profile.settings.rubToUsd))}`
   const themeLabel = t(dark ? 'theme_light' : 'theme_dark')
   const ThemeIcon = dark ? Sun : Moon
+  const dockSections = [sections[0], sections[3], sections[2], sections[1]]
 
   return (
-    <nav className="workspace-dock" aria-label={t('nav_workspace')}>
-      {sections.map(({ href, label, icon: Icon }) => {
-        const active = current === href || (href === '/' && memberDetail)
-        return (
-          <Link
-            key={href}
-            to={href}
-            className="workspace-dock-item"
-            aria-label={t(label)}
-            aria-current={current === href ? 'page' : active ? 'location' : undefined}
-          >
-            {active && (
-              <motion.span
-                layoutId="workspace-dock-selection"
-                className="workspace-dock-selection"
-                transition={{ type: 'spring', stiffness: 410, damping: 34 }}
-                aria-hidden="true"
-              />
-            )}
-            <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
-            <span className="workspace-dock-label" aria-hidden="true">{t(label)}</span>
+    <>
+      <header className="design-toolbar">
+        <Link to="/" className="design-brand">
+          <span className="design-brand-mark" aria-hidden="true"><Gem size={18} strokeWidth={1.8} /></span>
+          <span className="min-w-0">
+            <strong className="design-brand-name">Traffik</strong>
+            <span className="design-brand-tagline">{t('sidebar_tagline')}</span>
+          </span>
+        </Link>
+        <WorkspaceTabs active={active} />
+        <div className="workspace-toolbar-actions">
+          <Link to="/finance" className="workspace-wallet" title={incomeLabel} aria-label={incomeLabel}>
+            <Wallet size={16} strokeWidth={1.7} aria-hidden="true" />
           </Link>
-        )
-      })}
-      <span className="workspace-dock-divider" aria-hidden="true" />
-      <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={toggleTheme}>
-        <ThemeIcon size={20} strokeWidth={1.8} aria-hidden="true" />
-        <span className="workspace-dock-label workspace-theme-label" aria-hidden="true">{themeLabel}</span>
-      </button>
-    </nav>
+          {workers.length > 0 && (
+            <div className="workspace-team">
+              {workers.slice(0, 3).map(worker => (
+                <Link key={worker.id} to={`/workers/${worker.id}`} title={worker.name} aria-label={worker.name} className="workspace-avatar">
+                  {worker.avatarUrl ? <img src={worker.avatarUrl} alt="" /> : initials(worker.name)}
+                </Link>
+              ))}
+              {workers.length > 3 && (
+                <Link to="/#members" className="workspace-avatar workspace-avatar-more" aria-label={t('workers_count')(workers.length)}>
+                  +{workers.length - 3}
+                </Link>
+              )}
+            </div>
+          )}
+          <Link to="/profile" className="workspace-avatar workspace-avatar-profile" aria-label={t('nav_profile')} title={profile.name}>
+            {initials(profile.name) || <UserRound size={17} aria-hidden="true" />}
+          </Link>
+        </div>
+      </header>
+
+      <nav className="workspace-dock" aria-label={t('dashboard_tools')}>
+        <WorkspaceSearch />
+        <span className="workspace-dock-divider" aria-hidden="true" />
+        {dockSections.map(({ href, label, icon: Icon }, index) => (
+          <Fragment key={href}>
+            {index === 3 && <span className="workspace-dock-divider" aria-hidden="true" />}
+            <Link to={href} className="workspace-dock-item" aria-label={t(label)} aria-current={href === active ? 'location' : undefined}>
+              <Icon size={17} strokeWidth={1.65} aria-hidden="true" />
+              <span className="workspace-dock-label" aria-hidden="true">{t(label)}</span>
+            </Link>
+          </Fragment>
+        ))}
+        <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={toggleTheme}>
+          <ThemeIcon size={16} strokeWidth={1.65} aria-hidden="true" />
+          <span className="workspace-dock-label" aria-hidden="true">{themeLabel}</span>
+        </button>
+      </nav>
+    </>
   )
 }

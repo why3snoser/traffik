@@ -1,39 +1,24 @@
 import { useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, CreditCard as CardIcon, X } from 'lucide-react'
-import type { ProfitEntry, Worker } from '@/types'
-import { rubToUsd, usdToUah, fmtUsd, fmtUah } from '@/types'
+import { motion } from 'framer-motion'
+import { ArrowRight, CreditCard as CardIcon } from 'lucide-react'
+import { fmtRub, fmtUah, fmtUsd, rubToUsd, usdToUah, type ProfitEntry, type Worker } from '@/types'
 import { INTL_LOCALE, useLang, useProfitLabels, useT } from '@/i18n'
 import { CARD, CARD_LAST4 } from '@/lib/card'
 import { TYPE_META } from '@/components/ProfitCard'
 import { VisaLogo } from '@/components/VisaLogo'
 import { WorkerRankBadge } from '@/components/WorkerRankBadge'
+import { BottomSheet } from '@/components/BottomSheet'
 
-/**
- * Transaction history as a day-grouped row list that expands into a
- * receipt-style detail.
- *
- * The row → detail transition is a shared-element handoff: the icon, name, type
- * and amount carry `layoutId`s that framer projects between the two branches.
- * That is also why `AnimatePresence` runs in its default sync mode — `mode="wait"`
- * unmounts the row before the detail mounts, so there is nothing to hand off
- * from, and a handoff left in flight can stall the exit permanently.
- */
-
-interface TransactionListProps {
+type TransactionListProps = {
   entries: ProfitEntry[]
-  workerMap: Map<string, Worker>
+  workerMap: ReadonlyMap<string, Worker>
   r2u: number
   u2ua: number
-  onViewAll: () => void
   onOpenWorker: (workerId: string) => void
 }
 
-const SWAP = { duration: 0.2 }
-
-/* Refund-family operations get their amount tinted with the operation colour
-   instead of the generic success green, so they can be spotted at a glance. */
-const REFUND_TYPES = new Set<string>(['vozvrat', 'vozvrat_yurist'])
+const SWAP = { duration: .2 }
+const REFUND_TYPES = new Set(['vozvrat', 'vozvrat_yurist'])
 
 type Row = {
   entry: ProfitEntry
@@ -45,187 +30,86 @@ type Row = {
   time: string
 }
 
-type DayGroup = {
-  key: string
-  label: string
-  totalUsd: number
-  rows: Row[]
-}
-
-/* Member avatar (photo or rank) with a small operation-type badge in the
-   corner; falls back to the bare type icon when the entry has no member. */
 function TxAvatar({ row, size, layoutId }: { row: Row; size: 'sm' | 'lg'; layoutId: string }) {
-  const { Icon, color, glow } = TYPE_META[row.entry.type] ?? TYPE_META.oplata
-  const box = size === 'lg' ? 'h-12 w-12' : 'h-10 w-10'
+  const { Icon } = TYPE_META[row.entry.type] ?? TYPE_META.oplata
   return (
-    <motion.div layoutId={layoutId} className="relative flex-shrink-0" transition={{ duration: 0.45 }}>
-      <div className={`flex ${box} items-center justify-center overflow-hidden rounded-full border border-border/70 bg-accent/10`}>
-        {row.worker?.avatarUrl ? (
-          <img
-            src={row.worker.avatarUrl}
-            alt={row.worker.name}
-            className="h-full w-full object-cover"
-            style={{ filter: 'brightness(0.85) saturate(0.7)' }}
-          />
-        ) : row.worker ? (
-          <WorkerRankBadge totalUah={row.workerTotalUah} size={size === 'lg' ? 22 : 18} />
-        ) : (
-          <Icon size={size === 'lg' ? 20 : 16} style={{ color }} />
-        )}
-      </div>
-      <span
-        className="absolute -bottom-0.5 -right-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full"
-        style={{ background: '#17161C', border: '1px solid rgba(255,255,255,0.12)', boxShadow: `0 0 10px ${glow}` }}
-      >
-        <Icon size={10} style={{ color }} />
-      </span>
-    </motion.div>
+    <motion.span layoutId={layoutId} className={size === 'lg' ? 'workspace-avatar workspace-avatar-profile' : 'workspace-avatar'} aria-hidden="true">
+      {row.worker?.avatarUrl ? <img src={row.worker.avatarUrl} alt="" loading="lazy" /> : row.worker ? (
+        <WorkerRankBadge totalUah={row.workerTotalUah} size={size === 'lg' ? 22 : 16} />
+      ) : <Icon size={size === 'lg' ? 20 : 15} />}
+    </motion.span>
   )
 }
 
-export function TransactionList({
-  entries,
-  workerMap,
-  r2u,
-  u2ua,
-  onViewAll,
-  onOpenWorker,
-}: TransactionListProps) {
+export function TransactionList({ entries, workerMap, r2u, u2ua, onOpenWorker }: TransactionListProps) {
   const t = useT()
   const locale = INTL_LOCALE[useLang()]
   const profitLabels = useProfitLabels()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-
-  const rows = useMemo(
-    () =>
-      entries.map(e => {
-        const d = new Date(e.createdAt)
-        const usd = rubToUsd(e.myShare, r2u)
-        const worker = workerMap.get(e.workerId)
-        return {
-          entry: e,
-          worker,
-          workerTotalUah: usdToUah(rubToUsd(worker?.totalProfit ?? 0, r2u), u2ua),
-          usd,
-          uah: usdToUah(usd, u2ua),
-          date: d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
-          time: d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
-        }
-      }),
-    [entries, workerMap, r2u, u2ua, locale],
-  )
-
-  /* Rows arrive newest-first from the parent, so consecutive same-day rows
-     collapse into one group with a day header and a per-day total. */
-  const groups = useMemo<DayGroup[]>(() => {
-    const now = new Date()
-    const dayLabel = (d: Date) => {
-      if (d.toDateString() === now.toDateString()) return t('today_label')('').trim()
-      const opts: Intl.DateTimeFormatOptions =
-        d.getFullYear() === now.getFullYear()
-          ? { day: 'numeric', month: 'long' }
-          : { day: 'numeric', month: 'long', year: 'numeric' }
-      return d.toLocaleDateString(locale, opts)
+  const rows = useMemo(() => entries.map(entry => {
+    const date = new Date(entry.createdAt)
+    const usd = rubToUsd(entry.myShare, r2u)
+    const worker = workerMap.get(entry.workerId)
+    return {
+      entry, worker, usd, uah: usdToUah(usd, u2ua),
+      workerTotalUah: usdToUah(rubToUsd(worker?.totalProfit ?? 0, r2u), u2ua),
+      date: date.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
+      time: date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
     }
-    const out: DayGroup[] = []
-    for (const row of rows) {
-      const d = new Date(row.entry.createdAt)
-      const key = d.toDateString()
-      let g = out[out.length - 1]
-      if (!g || g.key !== key) {
-        g = { key, label: dayLabel(d), totalUsd: 0, rows: [] }
-        out.push(g)
-      }
-      g.totalUsd += row.usd
-      g.rows.push(row)
-    }
-    return out
-  }, [rows, locale, t])
-
-  const selected = rows.find(r => r.entry.id === selectedId) ?? null
+  }), [entries, workerMap, r2u, u2ua, locale])
+  const selected = rows.find(row => row.entry.id === selectedId)
 
   return (
-    <motion.div layout transition={{ duration: 0.45, ease: 'easeInOut' }} className="overflow-hidden">
-      <AnimatePresence initial={false}>
-        {!selected ? (
-          <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={SWAP}>
-            {/* Capped shorter on phones — a tall inner scroller nested inside the
-                page scroll is awkward to flick past on touch. */}
-            <div className="max-h-[340px] sm:max-h-[460px] overflow-y-auto pr-1 -mr-1">
-              {groups.map((g, gi) => (
-                <div key={g.key}>
-                  <div className={`flex items-baseline justify-between px-2.5 pb-1.5 ${gi === 0 ? 'pt-1' : 'pt-4'}`}>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">{g.label}</p>
-                    <p className="text-[11px] tabular-nums text-text-muted">+{fmtUsd(g.totalUsd)}</p>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    {g.rows.map(row => {
-                      const isRefund = REFUND_TYPES.has(row.entry.type)
-                      const { color } = TYPE_META[row.entry.type] ?? TYPE_META.oplata
-                      return (
-                        <motion.button
-                          key={row.entry.id}
-                          layoutId={`tx-${row.entry.id}`}
-                          onClick={() => setSelectedId(row.entry.id)}
-                          className="design-list-row flex w-full items-center justify-between gap-3 p-2.5 sm:p-2 text-left hover:bg-white/[0.05] active:bg-white/[0.07]"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <TxAvatar row={row} size="sm" layoutId={`tx-icon-${row.entry.id}`} />
-                            <div className="min-w-0">
-                              <motion.p layoutId={`tx-name-${row.entry.id}`} className="truncate text-sm font-semibold text-text">
-                                {row.worker ? row.worker.name : profitLabels[row.entry.type]}
-                              </motion.p>
-                              <motion.p layoutId={`tx-type-${row.entry.id}`} className="truncate text-xs text-text-muted">
-                                {profitLabels[row.entry.type]} · <span className="tabular-nums">{row.time}</span>
-                              </motion.p>
-                            </div>
-                          </div>
-                          <motion.p
-                            layoutId={`tx-amount-${row.entry.id}`}
-                            className={`flex-shrink-0 text-sm font-bold tabular-nums ${isRefund ? '' : 'text-success'}`}
-                            style={isRefund ? { color } : undefined}
-                          >
-                            +{fmtUsd(row.usd)}
-                          </motion.p>
-                        </motion.button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <motion.button
-              whileTap={{ scale: 0.97 }}
-              onClick={onViewAll}
-              className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-text/5 py-3 sm:py-2.5 text-sm font-semibold text-accent-light"
-            >
-              {t('fin_all_tx')}
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-            </motion.button>
-          </motion.div>
-        ) : (
-          <TransactionDetail
-            row={selected}
-            label={profitLabels[selected.entry.type]}
-            onClose={() => setSelectedId(null)}
-            onOpenWorker={onOpenWorker}
-          />
-        )}
-      </AnimatePresence>
-    </motion.div>
+    <>
+      <div className="workspace-table-shell">
+        <table className="workspace-table transaction-table" aria-label={t('fin_history')}>
+          <thead>
+            <tr>
+              <th scope="col" className="table-wide">{t('ticket_id')}</th>
+              <th scope="col">{t('finance_member')}</th>
+              <th scope="col" className="table-narrow-hide">{t('finance_date')}</th>
+              <th scope="col" className="table-wide">{t('dashboard_record_count')}</th>
+              <th scope="col" className="num table-wide">{t('finance_amount')}</th>
+              <th scope="col" className="num">{t('finance_share')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => {
+              const label = profitLabels[row.entry.type]
+              return (
+                <tr key={row.entry.id} className="transaction-row" onClick={() => setSelectedId(row.entry.id)}>
+                  <td className="table-wide"><b>#{row.entry.id.replace(/-/g, '').slice(0, 8).toUpperCase()}</b></td>
+                  <td>
+                    <button type="button" onClick={event => { event.stopPropagation(); setSelectedId(row.entry.id) }} className="worker-directory-link transaction-open">
+                      <TxAvatar row={row} size="sm" layoutId={`tx-icon-${row.entry.id}`} />
+                      <span><strong>{row.worker?.name || label}</strong><small>{label}</small></span>
+                    </button>
+                  </td>
+                  <td className="table-narrow-hide">{row.date} <small>{row.time}</small></td>
+                  <td className="table-wide"><span className="transaction-type" data-refund={REFUND_TYPES.has(row.entry.type) || undefined}>{label}</span></td>
+                  <td className="num table-wide">{fmtRub(row.entry.amount)}</td>
+                  <td className="num"><b>{fmtUsd(row.usd)}</b><small className="block">{fmtUah(row.uah)}</small></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <BottomSheet open={Boolean(selected)} onClose={() => setSelectedId(null)}
+        title={selected ? profitLabels[selected.entry.type] : undefined} sideOnDesktop>
+        {selected && <TransactionDetail row={selected} label={profitLabels[selected.entry.type]} onOpenWorker={onOpenWorker} />}
+      </BottomSheet>
+    </>
   )
 }
 
 function TransactionDetail({
   row,
   label,
-  onClose,
   onOpenWorker,
 }: {
   row: Row
   label: string
-  onClose: () => void
   onOpenWorker: (workerId: string) => void
 }) {
   const t = useT()
@@ -240,13 +124,7 @@ function TransactionDetail({
         <motion.div layoutId={`tx-${row.entry.id}`} className="flex items-center">
           <TxAvatar row={row} size="lg" layoutId={`tx-icon-${row.entry.id}`} />
         </motion.div>
-        <button
-          onClick={onClose}
-          aria-label={t('fin_close_details')}
-          className="flex h-9 w-9 sm:h-7 sm:w-7 flex-shrink-0 items-center justify-center rounded-full border border-border/70 bg-text/5 text-text-muted transition-colors hover:text-text"
-        >
-          <X className="h-4 w-4" />
-        </button>
+
       </div>
 
       <div className="flex items-start justify-between gap-3 border-b border-dashed border-border pb-4">

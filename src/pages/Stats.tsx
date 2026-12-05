@@ -1,6 +1,8 @@
+import { Delta, MiniSpark, seriesColors, usdFormat } from '@/components/DashboardCharts'
+import { WorkspacePageHeading } from '@/components/WorkspaceNavigation'
 ﻿import { SegmentedControl } from '@/components/SegmentedControl'
 import { useMemo, useState } from 'react'
-import { TrendingUp, TrendingDown, Minus, Trophy, Zap, Star, Flame, Timer } from 'lucide-react'
+import { Trophy, Star, Flame, Timer } from 'lucide-react'
 import { useStore } from '@/store'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah, ProfitType, getLevelInfo } from '@/types'
 import { useNavigate } from 'react-router-dom'
@@ -13,12 +15,24 @@ import {
   Legend, LegendItem, LegendMarker, LegendLabel, LegendProgress, useLegendItem,
   RingChart, Ring, RingCenter,
 } from '@/components/charts'
+import { useYScale } from '@/components/charts/chart-context'
 import type { HeatmapColumn } from '@/components/charts/heatmap'
 import { ScreenTimeCard } from '@/components/ScreenTimeCard'
 import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { startOf, localDayKey } from '@/lib/dates'
 
-// Vertical blue gradient for the monthly bars (hoisted into the chart <defs>)
+const compactUsd = new Intl.NumberFormat('en-US', { ...usdFormat, notation: 'compact', maximumFractionDigits: 1 })
+
+function IncomeAxis() {
+  const y = useYScale()
+  return (
+    <g aria-hidden="true" fill="var(--chart-label)" textAnchor="end" fontSize={11}>
+      {y.ticks(4).map(value => <text x={-9} y={y(value)} dy=".35em" key={value}>{compactUsd.format(value)}</text>)}
+    </g>
+  )
+}
+
+// Gradient for the monthly bars (hoisted into the chart <defs>)
 function MonthBarGradient() {
   return (
     <linearGradient id="monthBarGradient" x1="0%" x2="0%" y1="0%" y2="100%">
@@ -31,11 +45,11 @@ MonthBarGradient.displayName = 'MonthBarGradient'
 
 // One color per profit type for the breakdown legend
 const TYPE_COLORS: Record<ProfitType, string> = {
-  oplata: 'var(--chart-line-primary)',
-  perevod: '#22d3a5',
-  iks: '#f472b6',
-  vozvrat: '#f59e0b',
-  vozvrat_yurist: '#a78bfa',
+  oplata: seriesColors[0],
+  perevod: seriesColors[1],
+  iks: seriesColors[2],
+  vozvrat: seriesColors[3],
+  vozvrat_yurist: seriesColors[4],
 }
 
 // Legend row for "Breakdown by type"
@@ -188,19 +202,24 @@ export default function Stats() {
   const monthChange = lastRub > 0 ? ((thisRub - lastRub) / lastRub) * 100 : null
 
   // Daily line chart with range switcher (7 / 30 / 90 days, uk-UA)
-  const [dailyRange, setDailyRange] = useState<7 | 30 | 90>(30)
+  const [dailyRange, setDailyRange] = useState<7 | 30 | 90 | 365>(30)
+  const [compare, setCompare] = useState(true)
   const dailyDays = dailyRange
   const dailyData = useMemo(() => {
-    const days: { date: Date; label: string; usd: number }[] = []
+    const days: { date: Date; label: string; usd: number; previous: number }[] = []
     for (let i = dailyDays - 1; i >= 0; i--) {
       const d = new Date()
       d.setHours(0, 0, 0, 0)
       d.setDate(d.getDate() - i)
       const rub = profitByDay.get(localDayKey(d)) ?? 0
+      const previousDay = new Date(d)
+      previousDay.setDate(previousDay.getDate() - dailyDays)
+      const previous = profitByDay.get(localDayKey(previousDay)) ?? 0
       days.push({
         date: d,
         label: d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
         usd: rubToUsd(rub, r2u),
+        previous: rubToUsd(previous, r2u),
       })
     }
     // trailing moving average (7-day) — secondary "wave" layer
@@ -292,384 +311,421 @@ export default function Stats() {
     [...workers].sort((a, b) => b.totalProfit - a.totalProfit).filter(w => w.totalProfit > 0),
     [workers])
 
+  const rangeStart = +dailyData[0].date
+  const previousStart = new Date(dailyData[0].date)
+  previousStart.setDate(previousStart.getDate() - dailyDays)
+  const current = profits.filter(profit => Date.parse(profit.createdAt) >= rangeStart)
+  const previous = profits.filter(profit => {
+    const date = Date.parse(profit.createdAt)
+    return date >= +previousStart && date < rangeStart
+  })
+  const periodUsd = dailyData.reduce((sum, day) => sum + day.usd, 0)
+  const previousUsd = dailyData.reduce((sum, day) => sum + day.previous, 0)
+  const currentAverage = current.length ? periodUsd / current.length : 0
+  const previousAverage = previous.length ? previousUsd / previous.length : 0
+  const change = (value: number, before: number) => before > 0 ? (value - before) / before * 100 : null
+  const delta = change(periodUsd, previousUsd)
+  const countByDay = new Map<string, number>()
+  const membersByDay = new Map<string, Set<string>>()
+  const profilesByDay = new Map<string, number>()
+  for (const profit of current) {
+    const day = localDayKey(new Date(profit.createdAt))
+    countByDay.set(day, (countByDay.get(day) ?? 0) + 1)
+    const members = membersByDay.get(day) ?? new Set()
+    members.add(profit.workerId)
+    membersByDay.set(day, members)
+  }
+  const newProfiles = anketas.filter(profile => Date.parse(profile.createdAt) >= rangeStart)
+  const oldProfiles = anketas.filter(profile => Date.parse(profile.createdAt) >= +previousStart && Date.parse(profile.createdAt) < rangeStart)
+  for (const profile of newProfiles) {
+    const day = localDayKey(new Date(profile.createdAt))
+    profilesByDay.set(day, (profilesByDay.get(day) ?? 0) + 1)
+  }
+  const series = dailyData.map(day => {
+    const key = localDayKey(day.date)
+    const count = countByDay.get(key) ?? 0
+    return { usd: day.usd, count, average: count ? day.usd / count : 0, members: membersByDay.get(key)?.size ?? 0, profiles: profilesByDay.get(key) ?? 0 }
+  })
+  const activeMembers = new Set(current.map(profit => profit.workerId)).size
+  const olderMembers = new Set(previous.map(profit => profit.workerId)).size
+  const cards = [
+    { key: 'usd', label: t('stats_earned'), value: fmtUsd(periodUsd), variation: delta, detail: fmtUah(usdToUah(periodUsd, u2ua)) },
+    { key: 'count', label: t('stats_deals'), value: current.length, variation: change(current.length, previous.length), detail: t('stats_deals_each')(fmtUsd(currentAverage)) },
+    { key: 'average', label: t('stats_average'), value: fmtUsd(currentAverage), variation: change(currentAverage, previousAverage), detail: fmtUah(usdToUah(currentAverage, u2ua)) },
+    { key: 'members', label: t('stats_active_members'), value: activeMembers, variation: change(activeMembers, olderMembers), detail: t('workers_count')(workers.length) },
+    { key: 'profiles', label: t('nav_profiles'), value: newProfiles.length, variation: change(newProfiles.length, oldProfiles.length), detail: t('stats_profiles_sub')(anketas.length) },
+  ] as const
+  const monthUsd = rubToUsd(thisRub, r2u)
+  const lastMonthUsd = rubToUsd(lastRub, r2u)
+  const monthSum = Math.max(0, monthUsd) + Math.max(0, lastMonthUsd)
+  const monthShare = monthSum ? Math.max(0, monthUsd) / monthSum * 100 : 0
+
   return (
     <div className="design-wide pb-28 md:pb-9">
-      <div className="design-section-heading">
-        <div>
-          <h1 className="display-title">{t('stats_title')}</h1>
-          <p>{t('stats_overview')}</p>
-        </div>
+      <WorkspacePageHeading title={t('stats_title')} status={`${t('stat_all_time')} · ${fmtUsd(totalUsd)}`} />
+      <div className="analytics-toolbar">
+        <SegmentedControl label={t('stats_period')}
+          options={([7, 30, 90, 365] as const).map(value => ({ value, label: value === 365 ? `12 ${t('stat_months_short')}` : t('range_days')(value) }))}
+          value={dailyRange} onChange={setDailyRange} />
+        <button type="button" role="switch" aria-checked={compare} className="analytics-compare" onClick={() => setCompare(value => !value)}>
+          <span className="analytics-switch" aria-hidden="true" />
+          {t('stats_compare_period')}
+        </button>
       </div>
 
-      {/* Key stats */}
-      <div className="stats-metrics mb-5 stagger">
-        {[
-          { label: t('stats_earned'), value: fmtUsd(totalUsd), sub: fmtUah(totalUah) },
-          { label: t('stats_deals'), value: String(profits.length), sub: t('stats_deals_each')(fmtUsd(avgUsd)) },
-          { label: t('fin_members'), value: String(workers.length), sub: t('stats_profiles_sub')(anketas.length) },
-        ].map(({ label, value, sub }, index) => (
-          <article key={label} className={['metric-tile metric-tile-blue', 'metric-tile metric-tile-mint', 'metric-tile metric-tile-sand'][index]}>
+      <section className="stats-metrics stagger" aria-label={t('stats_overview')}>
+        {cards.map(({ key, label, value, variation, detail }, index) => (
+          <article key={key} className={index === 0 ? 'metric-tile metric-tile-ink' : 'metric-tile'}>
             <h2 className="metric-title">{label}</h2>
             <p className="metric-value">{value}</p>
-            <p className="metric-detail">{sub}</p>
+            <p className="metric-detail stats-metric-copy">
+              {compare && variation !== null ? <><Delta value={variation} /> {t('stats_compare_period')}</> : detail}
+            </p>
+            {series.some(point => point[key] !== 0) && <MiniSpark values={series.map(point => point[key])} stretch />}
           </article>
         ))}
-      </div>
+      </section>
 
-      <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
-      {/* Level */}
-      <div className="glass-light rounded-2xl p-4 mb-5">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Star size={15} className="text-warning" />
-            <span className="text-sm font-semibold text-text">Level {levelInfo.level}</span>
-          </div>
-          <span className="text-xs text-text-muted">{levelInfo.currentXp.toLocaleString()} / {levelInfo.neededXp.toLocaleString()} ₴</span>
-        </div>
-        <div className="h-2 bg-text/10 rounded-full overflow-hidden mb-2">
-          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'var(--ui-accent)' }} />
-        </div>
-        <p className="text-text-muted text-xs">{Math.round(levelInfo.neededXp - levelInfo.currentXp).toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</p>
-      </div>
-
-      {/* Today ring + live pace */}
-      <div className="glass-light rounded-2xl p-4 mb-5">
-        <div className="flex items-center gap-3">
-          <div className="shrink-0">
-            <RingChart
-              data={ringData}
-              hoveredIndex={hoverIndex}
-              onHoverChange={setHoverIndex}
-              size={isMobile ? 126 : 164}
-              thickness={18}
-            >
-              <Ring index={0} />
-              <Ring index={1} />
-              <RingCenter value={fmtUsd(todayUsd)} sub={Math.round(dayPct) + '%'} />
-            </RingChart>
-          </div>
-          <Legend
-            hoveredIndex={hoverIndex}
-            onHoverChange={setHoverIndex}
-            items={ringData.map(d => ({ label: d.label, value: d.value, maxValue: dailyTargetUsd, color: d.color }))}
-            className="min-w-0 flex-1 gap-1"
+      <div className="analytics-grid">
+        <section className="dashboard-panel analytics-chart-panel stats-span-8">
+          <header className="analytics-chart-head">
+            <div>
+              <h2>{t('stats_revenue_time')}</h2>
+              <div className="analytics-chart-value">
+                <strong>{fmtUsd(periodUsd)}</strong>
+                {compare && delta !== null && <Delta value={delta} />}
+              </div>
+              <p>{dailyData[0].label} — {dailyData[dailyData.length - 1].label}</p>
+            </div>
+            <div className="analytics-chart-key">
+              <span>{t('stats_current_period')}</span>
+              <span>{t(compare ? 'stats_previous_period' : 'stats_average_line')}</span>
+            </div>
+          </header>
+          <AreaChart
+            data={dailyData as unknown as Record<string, unknown>[]}
+            key={dailyRange}
+            margin={{ top: 12, right: 9, bottom: 19, left: 42 }}
+            aspectRatio="7 / 2.65"
+            animationDuration={1000}
           >
-            <LegendItem>
-              <RingLegendRow />
-            </LegendItem>
-          </Legend>
-        </div>
-        <div className="mt-3 pt-3 border-t border-border/70 flex items-center justify-between gap-2 text-xs text-text-muted flex-wrap">
-          <span>{t('stats_sessions_label')} <b className="text-text">{fmtClock(sessionTotalMs)}</b> · {t('stats_all_time')(sessions.length)}</span>
-          <span>{t('stats_daily_target')(fmtUsd(dailyTargetUsd))}</span>
-          {sessionRate > 0 && <span className="font-bold" style={{ color: 'var(--ui-accent)' }}>{t('per_hour')(fmtUsd(sessionRate))}</span>}
-        </div>
-      </div>
-
-      {/* This month vs last */}
-      <div className="glass-light rounded-2xl p-4 mb-5 flex items-center justify-between">
-        <div>
-          <p className="text-text-muted text-xs mb-1">{t('stats_this_month')}</p>
-          <p className="text-xl font-bold text-text">{fmtUsd(rubToUsd(thisRub, r2u))}</p>
-          <p className="text-text-muted text-xs">{fmtUah(usdToUah(rubToUsd(thisRub, r2u), u2ua))}</p>
-        </div>
-        {monthChange !== null ? (
-          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold ${monthChange > 0 ? 'bg-accent/15 text-accent' : monthChange < 0 ? 'bg-danger/20 text-danger' : 'bg-text/5 text-text-muted'}`}>
-            {monthChange > 0 ? <TrendingUp size={14} /> : monthChange < 0 ? <TrendingDown size={14} /> : <Minus size={14} />}
-            {monthChange > 0 ? '+' : ''}{monthChange.toFixed(0)}%
+            <Grid horizontal numTicksRows={4} fadeHorizontal={false} strokeDasharray="0" />
+            <IncomeAxis />
+            <Area dataKey={compare ? 'previous' : 'avg'} stroke="var(--chart-line-secondary)" fill="var(--chart-scale-02)" strokeWidth={1.5} fillOpacity={0.25} fadeEdges={false} showLine />
+            <Area dataKey="usd" fill="var(--chart-line-primary)" fillOpacity={0.24} strokeWidth={2} fadeEdges={false} showLine />
+            <XAxis numTicks={dailyDays <= 7 ? 7 : 6} tickerHalfWidth={40} />
+            <ChartTooltip showDatePill={false}
+              rows={point => [
+                { color: 'var(--chart-line-primary)', label: t('stats_earnings'), value: fmtUsd(typeof point.usd === 'number' ? point.usd : 0) },
+                { color: 'var(--chart-line-secondary)', label: t(compare ? 'stats_previous_period' : 'stats_average_line'),
+                  value: fmtUsd(Number(point[compare ? 'previous' : 'avg']) || 0) },
+              ]}
+            />
+          </AreaChart>
+        </section>
+        <section className="dashboard-panel stats-span-4 stats-month-panel">
+          <header className="dashboard-panel-head"><h2>{t('stats_monthly')}</h2></header>
+          <div className="stats-month-amounts"><strong>{fmtUsd(monthUsd)}</strong><strong>{fmtUsd(lastMonthUsd)}</strong></div>
+          <div className="stats-month-split" aria-hidden="true"><i style={{ width: `${monthShare}%` }} /></div>
+          <div className="stats-month-row">
+            <span>{t('stats_this_month')}</span><strong>{fmtUah(usdToUah(monthUsd, u2ua))}</strong>
           </div>
-        ) : <div className="w-2" />}
-        <div className="text-right">
-          <p className="text-text-muted text-xs mb-1">{t('stats_last_month')}</p>
-          <p className="text-lg font-bold text-text-muted">{fmtUsd(rubToUsd(lastRub, r2u))}</p>
-          <p className="text-text-muted text-xs">{fmtUah(usdToUah(rubToUsd(lastRub, r2u), u2ua))}</p>
-        </div>
-      </div>
-
-      {/* Monthly bar chart */}
-      <div className="glass-light rounded-2xl p-4 mb-5">
-        <h3 className="text-sm font-semibold text-text mb-4">{t('stats_monthly')}</h3>
-        <BarChart
-          data={monthlyData}
-          xDataKey="name"
-          barGap={0.3}
-          margin={{ top: 10, right: 10, bottom: 24, left: 10 }}
-        >
-          <MonthBarGradient />
-          <Grid horizontal />
-          <Bar dataKey="usd" fill="url(#monthBarGradient)" lineCap="round" />
-          <BarXAxis />
-          <ChartTooltip />
-        </BarChart>
-      </div>
-
-      {/* Daily line chart */}
-      <div className="glass-light rounded-2xl p-4 mb-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            <Zap size={14} className="text-accent-light" />
-            <h3 className="text-sm font-semibold text-text">{t('stats_daily')}</h3>
+          <div className="stats-month-row">
+            <span>{t('stats_last_month')}</span><strong>{fmtUah(usdToUah(lastMonthUsd, u2ua))}</strong>
           </div>
-          <SegmentedControl
-            label={t('dashboard_period')}
-            options={([7, 30, 90] as const).map(value => ({ value, label: t('range_days')(value) }))}
-            value={dailyRange}
-            onChange={setDailyRange}
-          />
-        </div>
-        <AreaChart
-          data={dailyData as unknown as Record<string, unknown>[]}
-          key={dailyRange}
-          margin={{ top: 18, right: 10, bottom: 8, left: 10 }}
-          aspectRatio="7 / 2.8"
-          animationDuration={900}
-        >
-          <Grid horizontal numTicksRows={4} />
-          <Area dataKey="usd" fill="var(--chart-line-primary)" fillOpacity={0.35} strokeWidth={2} fadeEdges dashFromIndex={dailyData.length - 1} />
-          <Area dataKey="avg" stroke="var(--chart-line-secondary)" fill="var(--chart-scale-02)" strokeWidth={1.5} fillOpacity={0.5} fadeEdges={false} showLine />
-          <XAxis numTicks={dailyDays <= 7 ? 7 : 5} tickerHalfWidth={40} />
-          <ChartTooltip
-            showDatePill={false}
-            rows={point => {
-              const usd = typeof point.usd === 'number' ? point.usd : 0
-              return [
-                { color: 'var(--chart-line-primary)', label: t('stats_earnings'), value: fmtUsd(usd) },
-                { color: 'var(--chart-line-secondary)', label: '₴', value: fmtUah(usdToUah(usd, u2ua)) },
-              ]
-            }}
-          />
-        </AreaChart>
-        <div className="flex mt-2">
-          <span className="text-[9px] text-text-muted">{dailyData[0]?.label}</span>
-          <span className="flex-1" />
-          <span className="text-[9px] text-text-muted">{dailyData[dailyData.length - 1]?.label}</span>
-        </div>
-      </div>
-
-      {/* Time on site — sits next to the heatmap: one answers "when in the day",
-          the other "which days". */}
-      <ScreenTimeCard />
-
-      {/* Streak + Heatmap */}
-      <div className="glass-light rounded-2xl p-4 mb-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Flame size={15} style={{ color: '#E5A860' }} />
-            <h3 className="text-sm font-semibold text-text">{t('stats_activity')}</h3>
-          </div>
-          {streak > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold" style={{ background: 'rgba(229,168,96,0.12)', color: '#E5A860' }}>
-              <Flame size={12} />
-              {t('days_count')(streak)}
+          {monthChange !== null && <div className="stats-month-note"><Delta value={monthChange} /> {t('dashboard_month_compare')}</div>}
+        </section>
+        <div className="stats-span-7 stats-grid-widget">
+          {byType.length > 0 && (
+            <div className="glass-light rounded-2xl p-5">
+              <Legend
+                title={t('stats_breakdown')}
+                titleClassName="text-sm font-semibold text-text mb-3"
+                className="gap-1"
+                items={byType.map(t => ({
+                  label: t.label,
+                  value: t.usd,
+                  maxValue: rubToUsd(totalRub, r2u),
+                  color: TYPE_COLORS[t.type],
+                }))}
+              >
+                <LegendItem>
+                  <BreakdownLegendRow />
+                </LegendItem>
+              </Legend>
             </div>
           )}
         </div>
-        <HeatmapInteractionProvider>
-          <HeatmapInteractionBoundary>
-            {isMobile ? (
-              <div className="overflow-x-auto pb-1">
-                <HeatmapChart
-                  data={heatmapData}
-                  layout="fluid"
-                  weekStartDay={1}
-                  binSize={heatmapBinSize}
-                  margin={{ top: 20, right: 4, bottom: 0, left: 26 }}
+        <div className="stats-span-5 stats-grid-widget">
+          <div className="glass-light rounded-2xl p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="shrink-0">
+                <RingChart
+                  data={ringData}
+                  hoveredIndex={hoverIndex}
+                  onHoverChange={setHoverIndex}
+                  size={isMobile ? 126 : 164}
+                  thickness={18}
                 >
-                  <HeatmapCells />
-                  <HeatmapXAxis />
-                  <HeatmapYAxis tickFilter="odd" />
-                  <HeatmapTooltip
-                    formatLabel={(_count, date) => {
-                      const key = date.toISOString().slice(0, 10)
-                      const rub = heatmapDayRub.get(key) ?? 0
-                      return rub > 0
-                        ? `${fmtUsd(rubToUsd(rub, r2u))} · ${fmtUah(usdToUah(rubToUsd(rub, r2u), u2ua))}`
-                        : t('no_data')
-                    }}
-                  />
-                </HeatmapChart>
+                  <Ring index={0} />
+                  <Ring index={1} />
+                  <RingCenter value={fmtUsd(todayUsd)} sub={Math.round(dayPct) + '%'} />
+                </RingChart>
               </div>
-            ) : (
-              <HeatmapChart
-                data={heatmapData}
-                layout="fluid"
-                weekStartDay={1}
-                margin={{ top: 20, right: 4, bottom: 0, left: 26 }}
+              <Legend
+                hoveredIndex={hoverIndex}
+                onHoverChange={setHoverIndex}
+                items={ringData.map(d => ({ label: d.label, value: d.value, maxValue: dailyTargetUsd, color: d.color }))}
+                className="min-w-[120px] flex-1 gap-1"
               >
-                <HeatmapCells />
-                <HeatmapXAxis />
-                <HeatmapYAxis tickFilter="odd" />
-                <HeatmapTooltip
-                  formatLabel={(_count, date) => {
-                    const key = date.toISOString().slice(0, 10)
-                    const rub = heatmapDayRub.get(key) ?? 0
-                    return rub > 0
-                      ? `${fmtUsd(rubToUsd(rub, r2u))} · ${fmtUah(usdToUah(rubToUsd(rub, r2u), u2ua))}`
-                      : t('no_data')
-                  }}
-                />
-              </HeatmapChart>
-            )}
-            <HeatmapLegend lessLabel={t('heat_less')} moreLabel={t('heat_more')} />
-          </HeatmapInteractionBoundary>
-        </HeatmapInteractionProvider>
+                <LegendItem>
+                  <RingLegendRow />
+                </LegendItem>
+              </Legend>
+            </div>
+            <div className="mt-3 pt-3 border-t border-border/70 flex items-center justify-between gap-2 text-xs text-text-muted flex-wrap">
+              <span>{t('stats_sessions_label')} <b className="text-text">{fmtClock(sessionTotalMs)}</b> · {t('stats_all_time')(sessions.length)}</span>
+              <span>{t('stats_daily_target')(fmtUsd(dailyTargetUsd))}</span>
+              {sessionRate > 0 && <span className="font-bold" style={{ color: 'var(--ui-accent)' }}>{t('per_hour')(fmtUsd(sessionRate))}</span>}
+        </div>
       </div>
-
-      {/* Breakdown by type */}
-      {byType.length > 0 && (
-        <div className="glass-light rounded-2xl p-4 mb-5">
-          <Legend
-            title="Breakdown by type"
-            titleClassName="text-sm font-semibold text-text mb-3"
-            className="gap-1"
-            items={byType.map(t => ({
-              label: t.label,
-              value: t.usd,
-              maxValue: rubToUsd(totalRub, r2u),
-              color: TYPE_COLORS[t.type],
-            }))}
-          >
-            <LegendItem>
-              <BreakdownLegendRow />
-            </LegendItem>
-          </Legend>
         </div>
-      )}
+        <div className="stats-span-7 stats-grid-widget">
+          {topWorkers.length > 0 && (
+            <div className="glass-light rounded-2xl p-4">
+              <Legend
+                title={t('stats_ranking')}
+                titleClassName="text-sm font-semibold text-text mb-3"
+                className="gap-1"
+                items={topWorkers.map((w, i) => ({
+                  label: w.name,
+                  value: rubToUsd(w.totalProfit, r2u),
+                  maxValue: rubToUsd(topWorkers[0].totalProfit, r2u),
+                  color: i === 0 ? 'var(--chart-line-primary)' : 'var(--chart-line-secondary)',
+                  id: w.id,
+                  subtext: fmtUah(usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)),
+                }))}
+              >
+                <LegendItem className="hover:translate-x-1">
+                  <WorkerRankLegendRow usdToUahRate={u2ua} />
+                </LegendItem>
+              </Legend>
+            </div>
+          )}
+        </div>
+        <div className="stats-span-5 stats-grid-widget">
+          <ScreenTimeCard />
 
-      {/* Records */}
-      {(bestDay || profits.length > 0) && (
-        <div className="glass-light rounded-2xl p-4 mb-5">
-          <div className="flex items-center gap-2 mb-3">
-            <Trophy size={14} className="text-warning" />
-            <h3 className="text-sm font-semibold text-text">{t('stats_records')}</h3>
+        </div>
+        <div className="stats-span-7 stats-grid-widget">
+          <div className="glass-light rounded-2xl p-5">
+            <h3 className="text-sm font-semibold text-text mb-4">{t('stats_monthly')}</h3>
+            <BarChart
+              data={monthlyData}
+              xDataKey="name"
+              barGap={0.3}
+              margin={{ top: 10, right: 10, bottom: 24, left: 10 }}
+            >
+              <MonthBarGradient />
+              <Grid horizontal />
+              <Bar dataKey="usd" fill="url(#monthBarGradient)" lineCap="round" />
+              <BarXAxis />
+              <ChartTooltip />
+            </BarChart>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {bestDay && (
-              <div className="bg-text/5 rounded-xl p-3 hover:bg-text/10 transition-colors">
-                <p className="text-text-muted text-[10px] uppercase tracking-wide mb-1">{t('stats_best_day')}</p>
-                <p className="text-base font-bold text-text">{fmtUsd(bestDay.usd)}</p>
-                <p className="text-text-muted text-[10px]">{fmtUah(usdToUah(bestDay.usd, u2ua))}</p>
-                <p className="text-text-muted text-xs mt-0.5">{bestDay.date}</p>
+        </div>
+        <div className="stats-span-5 stats-grid-widget">
+          <div className="glass-light rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Flame size={15} style={{ color: '#E5A860' }} />
+                <h3 className="text-sm font-semibold text-text">{t('stats_activity')}</h3>
               </div>
-            )}
-            <div className="bg-text/5 rounded-xl p-3 hover:bg-text/10 transition-colors">
-              <p className="text-text-muted text-[10px] uppercase tracking-wide mb-1">{t('stats_avg_deal')}</p>
-              <p className="text-base font-bold text-text">{fmtUsd(avgUsd)}</p>
-              <p className="text-text-muted text-[10px]">{fmtUah(usdToUah(avgUsd, u2ua))}</p>
-              <p className="text-text-muted text-xs mt-0.5">{t('stats_deals_total')(profits.length)}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Time → money per worker */}
-      {trackedWorkers.length > 0 && (
-        <div className="glass-light rounded-2xl p-4 mb-5">
-          <div className="flex items-center gap-2 mb-3">
-            <Timer size={14} className="text-accent-light" />
-            <h3 className="text-sm font-semibold text-text">{t('stats_time_money')}</h3>
-          </div>
-          <div className="flex flex-col gap-3 stagger">
-            {trackedWorkers.map(({ w, ms, earnedUsd, rate }) => {
-              const pct = sessionProfitUsd > 0 ? (earnedUsd / sessionProfitUsd) * 100 : 0
-              return (
-                <button key={w.id} onClick={() => navigate(`/workers/${w.id}`)} className="flex items-center gap-3 text-left w-full rounded-xl p-2 hover:bg-text/5 transition-all duration-200">
-                  <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-baseline mb-1">
-                      <span className="text-sm text-text font-medium truncate">{w.name}</span>
-                      <span className="text-xs text-text-muted whitespace-nowrap ml-2">{fmtClock(ms)}</span>
-                    </div>
-                    <div className="h-1.5 bg-text/10 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: 'var(--ui-accent)' }} />
-                    </div>
-                    <div className="flex justify-between items-baseline mt-1">
-                      <span className="text-xs font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(earnedUsd)}</span>
-                      {rate > 0 && <span className="text-[10px] text-text-muted">{t('per_hour')(fmtUsd(rate))}</span>}
-                    </div>
-                  </div>
-                </button>
-              )
-            })}
-            <button
-              onClick={clearSessions}
-              className="text-center text-[10px] text-text-muted hover:text-danger transition-colors"
-            >
-              {t('clear_all')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Session history */}
-      {sessions.length > 0 && (
-        <div className="glass-light rounded-2xl p-4 mb-5">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Timer size={14} className="text-accent-light" />
-              <h3 className="text-sm font-semibold text-text">{t('stats_session_history')}</h3>
-            </div>
-            <button
-              onClick={clearSessions}
-              className="text-[10px] text-text-muted hover:text-danger transition-colors"
-            >
-              {t('clear')}
-            </button>
-          </div>
-          <div className="flex flex-col gap-2">
-            {sessions.slice(0, 6).map(s => {
-              const usd = rubToUsd(s.profitDeltaRub, r2u)
-              const w = workers.find(x => x.id === s.workerId)
-              return (
-                <div key={s.id} className="flex items-center gap-3 bg-text/5 rounded-xl px-3 py-2">
-                  {w ? (
-                    <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
-                  ) : (
-                    <Timer size={17} className="shrink-0 text-text-muted" aria-hidden="true" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-baseline gap-2">
-                      <p className="text-xs font-medium text-text">{w ? w.name : ''}{w ? ' · ' : ''}{fmtClock(s.durationMs)}</p>
-                    </div>
-                    <p className="text-[10px] text-text-muted truncate">
-                      {new Date(s.endedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
-                      {' · '}{new Date(s.endedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-                  {usd > 0 ? (
-                    <span className="text-xs font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(usd)}</span>
-                  ) : (
-                    <span className="text-[10px] text-text-muted">—</span>
-                  )}
+              {streak > 0 && (
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold" style={{ background: 'rgba(229,168,96,0.12)', color: '#E5A860' }}>
+                  <Flame size={12} />
+                  {t('days_count')(streak)}
                 </div>
-              )
-            })}
+              )}
+            </div>
+            <HeatmapInteractionProvider>
+              <HeatmapInteractionBoundary>
+                {isMobile ? (
+                  <div className="overflow-x-auto pb-1">
+                    <HeatmapChart
+                      data={heatmapData}
+                      layout="fluid"
+                      weekStartDay={1}
+                      binSize={heatmapBinSize}
+                      margin={{ top: 20, right: 4, bottom: 0, left: 26 }}
+                    >
+                      <HeatmapCells />
+                      <HeatmapXAxis />
+                      <HeatmapYAxis tickFilter="odd" />
+                      <HeatmapTooltip
+                        formatLabel={(_count, date) => {
+                          const key = date.toISOString().slice(0, 10)
+                          const rub = heatmapDayRub.get(key) ?? 0
+                          return rub > 0
+                            ? `${fmtUsd(rubToUsd(rub, r2u))} · ${fmtUah(usdToUah(rubToUsd(rub, r2u), u2ua))}`
+                            : t('no_data')
+                        }}
+                      />
+                    </HeatmapChart>
+                  </div>
+                ) : (
+                  <HeatmapChart
+                    data={heatmapData}
+                    layout="fluid"
+                    weekStartDay={1}
+                    margin={{ top: 20, right: 4, bottom: 0, left: 26 }}
+                  >
+                    <HeatmapCells />
+                    <HeatmapXAxis />
+                    <HeatmapYAxis tickFilter="odd" />
+                    <HeatmapTooltip
+                      formatLabel={(_count, date) => {
+                        const key = date.toISOString().slice(0, 10)
+                        const rub = heatmapDayRub.get(key) ?? 0
+                        return rub > 0
+                          ? `${fmtUsd(rubToUsd(rub, r2u))} · ${fmtUah(usdToUah(rubToUsd(rub, r2u), u2ua))}`
+                          : t('no_data')
+                      }}
+                    />
+                  </HeatmapChart>
+                )}
+                <HeatmapLegend lessLabel={t('heat_less')} moreLabel={t('heat_more')} />
+              </HeatmapInteractionBoundary>
+            </HeatmapInteractionProvider>
           </div>
         </div>
-      )}
-
-      {/* Worker ranking */}
-      {topWorkers.length > 0 && (
-        <div className="glass-light rounded-2xl p-4">
-          <Legend
-            title="Member ranking"
-            titleClassName="text-sm font-semibold text-text mb-3"
-            className="gap-1"
-            items={topWorkers.map((w, i) => ({
-              label: w.name,
-              value: rubToUsd(w.totalProfit, r2u),
-              maxValue: rubToUsd(topWorkers[0].totalProfit, r2u),
-              color: i === 0 ? 'var(--chart-line-primary)' : 'var(--chart-line-secondary)',
-              id: w.id,
-              subtext: fmtUah(usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)),
-            }))}
-          >
-            <LegendItem className="hover:translate-x-1">
-              <WorkerRankLegendRow usdToUahRate={u2ua} />
-            </LegendItem>
-          </Legend>
+        <div className="stats-span-5 stats-grid-widget">
+          <div className="glass-light rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Star size={15} className="text-warning" />
+                <span className="text-sm font-semibold text-text">{t('level_label')} {levelInfo.level}</span>
+              </div>
+              <span className="text-xs text-text-muted">{levelInfo.currentXp.toLocaleString()} / {levelInfo.neededXp.toLocaleString()} ₴</span>
+            </div>
+            <div className="h-2 bg-text/10 rounded-full overflow-hidden mb-2">
+              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'var(--ui-accent)' }} />
+            </div>
+            <p className="text-text-muted text-xs">{Math.round(levelInfo.neededXp - levelInfo.currentXp).toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</p>
+          </div>
         </div>
-      )}
+        <div className="stats-span-7 stats-grid-widget">
+          {(bestDay || profits.length > 0) && (
+            <div className="glass-light rounded-2xl p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Trophy size={14} className="text-warning" />
+                <h3 className="text-sm font-semibold text-text">{t('stats_records')}</h3>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {bestDay && (
+                  <div className="bg-text/5 rounded-xl p-3 hover:bg-text/10 transition-colors">
+                    <p className="text-text-muted text-[10px] uppercase tracking-wide mb-1">{t('stats_best_day')}</p>
+                    <p className="text-base font-bold text-text">{fmtUsd(bestDay.usd)}</p>
+                    <p className="text-text-muted text-[10px]">{fmtUah(usdToUah(bestDay.usd, u2ua))}</p>
+                    <p className="text-text-muted text-xs mt-0.5">{bestDay.date}</p>
+                  </div>
+                )}
+                <div className="bg-text/5 rounded-xl p-3 hover:bg-text/10 transition-colors">
+                  <p className="text-text-muted text-[10px] uppercase tracking-wide mb-1">{t('stats_avg_deal')}</p>
+                  <p className="text-base font-bold text-text">{fmtUsd(avgUsd)}</p>
+                  <p className="text-text-muted text-[10px]">{fmtUah(usdToUah(avgUsd, u2ua))}</p>
+                  <p className="text-text-muted text-xs mt-0.5">{t('stats_deals_total')(profits.length)}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="stats-span-7 stats-grid-widget">
+          {trackedWorkers.length > 0 && (
+            <div className="glass-light rounded-2xl p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Timer size={14} className="text-accent-light" />
+                <h3 className="text-sm font-semibold text-text">{t('stats_time_money')}</h3>
+              </div>
+              <div className="flex flex-col gap-3 stagger">
+                {trackedWorkers.map(({ w, ms, earnedUsd, rate }) => {
+                  const pct = sessionProfitUsd > 0 ? (earnedUsd / sessionProfitUsd) * 100 : 0
+                  return (
+                    <button key={w.id} onClick={() => navigate(`/workers/${w.id}`)} className="flex items-center gap-3 text-left w-full rounded-xl p-2 hover:bg-text/5 transition-all duration-200">
+                      <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex justify-between items-baseline mb-1">
+                          <span className="text-sm text-text font-medium truncate">{w.name}</span>
+                          <span className="text-xs text-text-muted whitespace-nowrap ml-2">{fmtClock(ms)}</span>
+                        </div>
+                        <div className="h-1.5 bg-text/10 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: 'var(--ui-accent)' }} />
+                        </div>
+                        <div className="flex justify-between items-baseline mt-1">
+                          <span className="text-xs font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(earnedUsd)}</span>
+                          {rate > 0 && <span className="text-[10px] text-text-muted">{t('per_hour')(fmtUsd(rate))}</span>}
+                        </div>
+                      </div>
+                    </button>
+                  )
+                })}
+                <button
+                  onClick={clearSessions}
+                  className="text-center text-[10px] text-text-muted hover:text-danger transition-colors"
+                >
+                  {t('clear_all')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="stats-span-5 stats-grid-widget">
+          {sessions.length > 0 && (
+            <div className="glass-light rounded-2xl p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Timer size={14} className="text-accent-light" />
+                  <h3 className="text-sm font-semibold text-text">{t('stats_session_history')}</h3>
+                </div>
+                <button
+                  onClick={clearSessions}
+                  className="text-[10px] text-text-muted hover:text-danger transition-colors"
+                >
+                  {t('clear')}
+                </button>
+              </div>
+              <div className="flex flex-col gap-2">
+                {sessions.slice(0, 6).map(s => {
+                  const usd = rubToUsd(s.profitDeltaRub, r2u)
+                  const w = workers.find(x => x.id === s.workerId)
+                  return (
+                    <div key={s.id} className="flex items-center gap-3 bg-text/5 rounded-xl px-3 py-2">
+                      {w ? (
+                        <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
+                      ) : (
+                        <Timer size={17} className="shrink-0 text-text-muted" aria-hidden="true" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-2">
+                          <p className="text-xs font-medium text-text">{w ? w.name : ''}{w ? ' · ' : ''}{fmtClock(s.durationMs)}</p>
+                        </div>
+                        <p className="text-[10px] text-text-muted truncate">
+                          {new Date(s.endedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
+                          {' · '}{new Date(s.endedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      {usd > 0 ? (
+                        <span className="text-xs font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(usd)}</span>
+                      ) : (
+                        <span className="text-[10px] text-text-muted">—</span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

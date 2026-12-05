@@ -1,224 +1,144 @@
-import { useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import NumberFlow from '@number-flow/react'
-import { ArrowUpRight, Flame, Target, TrendingUp, Wallet, Zap, type LucideIcon } from 'lucide-react'
+import { BarChart3, Clock, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import {
+  ActivityByTime, Delta, GoalGauge, MiniSpark, MonthlyRevenue, OperationDonut, usdFormat, WidgetInfo, type OperationPoint,
+} from '@/components/DashboardCharts'
 import { SegmentedControl } from '@/components/SegmentedControl'
-import { localDayKey, startOf } from '@/lib/dates'
+import { WorkspacePageHeading } from '@/components/WorkspaceNavigation'
+import { localDayKey } from '@/lib/dates'
 import { INTL_LOCALE, useLang, useT } from '@/i18n'
 import { useStore } from '@/store'
-import { fmtUah, fmtUsd, rubToUsd, usdToUah, type Goal } from '@/types'
+import { fmtUah, fmtUsd, rubToUsd, usdToUah, type ProfitType } from '@/types'
 
-const periods = [7, 30, 90] as const
-const usdFormat = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 } as const
+type Scope = 'all' | 'payments' | 'refunds'
+type Tone = 'ink' | 'white' | 'ash' | 'stone'
 
-type Period = typeof periods[number]
-type Day = { rub: number; count: number }
-type IncomeBar = { start: Date; end: Date; usd: number }
-
-function recentDays(today: Date, count: number) {
-  return Array.from({ length: count }, (_, index) => {
-    const day = new Date(today)
-    day.setDate(today.getDate() - count + index + 1)
-    return day
-  })
+function deltaPercent(current: number, previous: number) {
+  return previous > 0 ? (current - previous) / previous * 100 : null
 }
 
-function incomeBars(daily: ReadonlyMap<string, Day>, today: Date, period: Period, rate: number) {
-  const days = recentDays(today, period)
-  const step = Math.ceil(period / 12)
-  const bars: IncomeBar[] = []
-  for (let end = days.length; end > 0; end -= step) {
-    const start = Math.max(0, end - step)
-    const rub = days.slice(start, end).reduce((sum, day) => sum + (daily.get(localDayKey(day))?.rub ?? 0), 0)
-    bars.unshift({ start: days[start], end: days[end - 1], usd: rubToUsd(rub, rate) })
-  }
-  return bars
-}
-
-function MiniBars({ values }: { values: readonly number[] }) {
-  const max = Math.max(0, ...values.map(Math.abs)) || 1
+function MiniBars({ data, equalizer = false }: { data: readonly number[]; equalizer?: boolean }) {
+  const peak = Math.max(0, ...data.map(Math.abs)) || 1
   return (
-    <span className="metric-mini-bars" aria-hidden="true">
-      {values.map((value, index) => (
-        <span key={index}>
-          <i style={{ height: `${(Math.abs(value) / max) * 100}%`, animationDelay: `${index * 34}ms` }} />
-        </span>
+    <span className={equalizer ? 'metric-equalizer' : 'metric-bars'} aria-hidden="true">
+      {data.map((value, index) => (
+        <span key={index}><i style={{ height: `${Math.abs(value) / peak * 100}%`, animationDelay: `${.08 + index * .037}s` }} /></span>
       ))}
     </span>
   )
 }
 
-function MetricTile({ title, icon: Icon, tone, value, detail, series }: {
-  title: string
-  icon: LucideIcon
-  tone: 'blue' | 'mint' | 'peach' | 'sand'
+function MiniRing({ progress }: { progress: number }) {
+  return (
+    <span className="metric-ring" aria-hidden="true">
+      <svg viewBox="0 0 44 44">
+        <circle cx={22} cy={22} r={17} className="metric-ring-track" />
+        <circle cx={22} cy={22} r={17} pathLength={100} className="metric-ring-fill"
+          style={{ strokeDasharray: `${progress} 100` }} />
+      </svg>
+      <b>{progress}%</b>
+    </span>
+  )
+}
+
+function Metric({ tone, label, value, context, hint, visual, link, href }: {
+  tone: Tone
+  label: string
   value: ReactNode
-  detail?: string
-  series: readonly number[]
+  context?: ReactNode
+  hint?: string
+  visual: ReactNode
+  link: string
+  href: string
 }) {
   return (
-    <article className={`metric-tile metric-tile-${tone}`}>
-      <h2 className="metric-title"><span><Icon size={15} aria-hidden="true" /></span>{title}</h2>
-      <div className="metric-reading">
-        <div className="metric-value">{value}</div>
-        <MiniBars values={series} />
+    <article className="dashboard-metric" data-tone={tone}>
+      <h2>{label} {hint && <WidgetInfo text={hint} />}</h2>
+      <div className="dashboard-metric-row">
+        <div className="dashboard-metric-reading">
+          <div className="dashboard-metric-value">{value}</div>
+          <div className="dashboard-metric-context">{context}</div>
+        </div>
+        <div className="dashboard-metric-mini">{visual}</div>
       </div>
-      {detail && <p className="metric-detail">{detail}</p>}
+      <Link to={href} className="dashboard-more">{link}</Link>
     </article>
   )
 }
 
-function GoalGauge({ goal, totalUsd }: { goal?: Goal; totalUsd: number }) {
-  const t = useT()
-  const openGoal = useStore(s => s.setOpenedGoalId)
-  const saved = goal ? Math.min(goal.targetAmount, Math.max(0, totalUsd)) : 0
-  const progress = goal ? saved / goal.targetAmount * 100 : 0
-  const percentage = Math.round(progress)
-
-  return (
-    <section className="dashboard-gauge">
-      <h2><Target size={16} aria-hidden="true" />{t('dashboard_goal')}</h2>
-      {goal ? (
-        <>
-          <div className="goal-meter" role="progressbar" aria-label={goal.title} aria-valuenow={percentage}
-            aria-valuetext={t('goal_saved_of')(fmtUsd(saved), fmtUsd(goal.targetAmount))}>
-            <div className="goal-meter-arc" style={{ '--meter-angle': `${progress * 1.8}deg` } as CSSProperties} />
-            <div className="goal-meter-ticks" />
-            <div className="goal-meter-caption" aria-hidden="true">
-              <strong><NumberFlow value={percentage} suffix="%" /></strong>
-              <small>{fmtUsd(saved)} / {fmtUsd(goal.targetAmount)}</small>
-            </div>
-          </div>
-          <button type="button" className="dashboard-gauge-link" onClick={() => openGoal(goal.id)}>
-            <span>{goal.title}</span><ArrowUpRight size={17} aria-hidden="true" />
-          </button>
-        </>
-      ) : (
-        <Link className="dashboard-gauge-link mt-auto" to="/profile">
-          <span>{t('dashboard_no_goal')}</span><ArrowUpRight size={17} aria-hidden="true" />
-        </Link>
-      )}
-    </section>
-  )
-}
-
-function EarningsChart({ bars }: { bars: readonly IncomeBar[] }) {
+export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
   const t = useT()
   const locale = INTL_LOCALE[useLang()]
-  const [selected, setSelected] = useState<number | null>(null)
-  const [hovered, setHovered] = useState<number | null>(null)
-  const values = bars.map(bar => bar.usd)
-  const recentValue = values.reduce((last, value, index) => value !== 0 ? index : last, values.length - 1)
-  const active = hovered ?? selected ?? recentValue
-  const max = Math.max(0, ...values)
-  const min = Math.min(0, ...values)
-  const empty = max === min
-  const scale = max - min || 1
-  const zero = -min / scale
-  const dateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
-  const tickFormat = new Intl.DateTimeFormat(locale, { day: 'numeric' })
-  const axisFormat = new Intl.NumberFormat('en-US', { ...usdFormat, notation: 'compact', maximumFractionDigits: 1 })
-  const barLabel = ({ start, end }: IncomeBar) => start.getTime() === end.getTime()
-    ? dateFormat.format(start)
-    : dateFormat.formatRange(start, end)
-
-  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-    const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
-    const index = buttons.indexOf(event.target as HTMLButtonElement)
-    if (index < 0) return
-    event.preventDefault()
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? bars.length - 1 :
-      (index + (event.key === 'ArrowRight' ? 1 : -1) + bars.length) % bars.length
-    setHovered(null)
-    buttons[next]?.focus()
-  }
-
-  return (
-    <>
-      <div className="earnings-chart-meta">
-        <strong><NumberFlow value={values.reduce((sum, value) => sum + value, 0)} format={usdFormat} locales="en-US" /></strong>
-        {!empty && (
-          <span className="earnings-chart-reading">
-            <span>{barLabel(bars[active])}</span> <b>{fmtUsd(values[active])}</b>
-          </span>
-        )}
-      </div>
-      <div className="earnings-chart" data-empty={empty || undefined}>
-        <div className="earnings-chart-grid" aria-hidden="true">
-          {[0, 1, 2, 3].map(index => (
-            <div key={index}>
-              {!empty && <span>{axisFormat.format(max - scale * index / 3)}</span>}
-            </div>
-          ))}
-        </div>
-        {empty && <p className="earnings-chart-empty">{t('no_data')}</p>}
-        <div className="earnings-chart-columns" role="group" aria-label={t('dashboard_revenue')} onKeyDown={moveFocus} onPointerLeave={() => setHovered(null)}>
-          {bars.map((bar, index) => {
-            const offset = Math.min(zero, (bar.usd - min) / scale) * 100
-            return (
-              <button
-                key={localDayKey(bar.start)}
-                type="button"
-                className="earnings-chart-column"
-                aria-label={`${barLabel(bar)} · ${fmtUsd(bar.usd)}`}
-                aria-pressed={index === (selected ?? recentValue)}
-                data-highlighted={(!empty && index === active) || undefined}
-                tabIndex={index === (selected ?? recentValue) ? 0 : -1}
-                onFocus={() => setSelected(index)}
-                onClick={() => setSelected(index)}
-                onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(index) }}
-              >
-                <span className="earnings-chart-track" aria-hidden="true">
-                  <span
-                    className="earnings-chart-fill"
-                    style={{
-                      height: `${Math.abs(bar.usd) / scale * 100}%`,
-                      bottom: `${offset}%`,
-                      transformOrigin: bar.usd < 0 ? 'top' : 'bottom',
-                      animationDelay: `${index * 28}ms`,
-                    }}
-                  />
-                </span>
-                <span className="earnings-chart-date" aria-hidden="true">{tickFormat.format(bar.end)}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    </>
-  )
-}
-
-export function WorkersOverview() {
-  const t = useT()
   const workers = useStore(s => s.workers)
   const profits = useStore(s => s.profits)
   const profile = useStore(s => s.profile)
   const workerTime = useStore(s => s.workerTime)
   const workerBaseline = useStore(s => s.workerBaseline)
   const { rubToUsd: fromRub, usdToUah: toUah } = profile.settings
-  const [period, setPeriod] = useState<Period>(7)
-  const today = startOf('day')
+  const [scope, setScope] = useState<Scope>('all')
+  const today = new Date()
   const todayKey = localDayKey(today)
-
-  const { daily, totalProfitRub } = useMemo(() => {
-    const daily = new Map<string, Day>()
-    let totalProfitRub = 0
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
+  const priorMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+  const thirdMonth = new Date(today.getFullYear(), today.getMonth() - 2, 1)
+  const allRecords = useMemo(() => {
+    const parsed: OperationPoint[] = []
     for (const profit of profits) {
-      const day = new Date(profit.createdAt)
-      if (!Number.isFinite(profit.myShare) || !Number.isFinite(day.getTime())) continue
-      totalProfitRub += profit.myShare
-      const key = localDayKey(day)
-      const previous = daily.get(key)
-      daily.set(key, { rub: (previous?.rub ?? 0) + profit.myShare, count: (previous?.count ?? 0) + 1 })
+      const date = new Date(profit.createdAt)
+      const usd = rubToUsd(profit.myShare, fromRub)
+      if (Number.isFinite(date.getTime()) && Number.isFinite(usd)) parsed.push({ date, usd, type: profit.type })
     }
-    return { daily, totalProfitRub }
-  }, [profits])
+    return parsed
+  }, [profits, fromRub])
+  const records = allRecords.filter(record => {
+    if (scope === 'all') return true
+    const isRefund = record.type === 'vozvrat' || record.type === 'vozvrat_yurist'
+    return scope === 'refunds' ? isRefund : !isRefund
+  })
 
-  const totalUsd = rubToUsd(workers.reduce((sum, worker) => sum + worker.totalProfit, 0), fromRub)
-  const todayUsd = rubToUsd(daily.get(todayKey)?.rub ?? 0, fromRub)
-  const week = recentDays(today, 7).map(date => daily.get(localDayKey(date)) ?? { rub: 0, count: 0 })
+  const daily = new Map<string, number>()
+  const typeCount = new Map<ProfitType, number>()
+  const monthlyUsd = [0, 0, 0]
+  let previousMonthCount = 0
+  let scopedUsd = 0
+  for (const { date, usd, type } of records) {
+    const day = localDayKey(date)
+    daily.set(day, (daily.get(day) ?? 0) + usd)
+    scopedUsd += usd
+    if (date >= monthStart) {
+      monthlyUsd[2] += usd
+      typeCount.set(type, (typeCount.get(type) ?? 0) + 1)
+    } else if (date >= priorMonth) {
+      monthlyUsd[1] += usd
+      previousMonthCount += 1
+    } else if (date >= thirdMonth) {
+      monthlyUsd[0] += usd
+    }
+  }
+
+  const readings = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(today)
+    day.setDate(day.getDate() - (6 - index))
+    const key = localDayKey(day)
+    return { usd: daily.get(key) ?? 0, active: daily.has(key) }
+  })
+
+  const totalUsd = scope === 'all' ? rubToUsd(workers.reduce((sum, worker) => sum + worker.totalProfit, 0), fromRub) : scopedUsd
+  const todayUsd = daily.get(todayKey) ?? 0
+  const monthChange = deltaPercent(monthlyUsd[2], monthlyUsd[1])
+  const dayChange = deltaPercent(todayUsd, readings[5].usd)
+  const activeWeek = Math.round(readings.filter(item => item.active).length / readings.length * 100)
+
+  const last = new Date(today)
+  let streak = 0
+  if (!daily.has(todayKey)) last.setDate(last.getDate() - 1)
+  while (daily.has(localDayKey(last))) {
+    streak += 1
+    last.setDate(last.getDate() - 1)
+  }
+
   const sessionMs = Object.values(workerTime).reduce((sum, time) => sum + time, 0)
   const workerSessions = workers.map(worker => {
     const time = workerTime[worker.id] ?? 0
@@ -228,48 +148,57 @@ export function WorkersOverview() {
   })
   const sessionEarnUsd = rubToUsd(workerSessions.reduce((sum, { earned }) => sum + earned, 0), fromRub)
   const pace = sessionMs > 0 ? sessionEarnUsd / (sessionMs / 3600000) : 0
-  const sessionHours = Math.floor(sessionMs / 3600000)
-  const sessionMinutes = Math.floor(sessionMs / 60000) % 60
-  const sessionLabel = sessionHours ? t('dur_hm')(sessionHours, sessionMinutes) : t('dur_m')(sessionMinutes)
-  const goalTotal = rubToUsd(totalProfitRub, fromRub)
+  const hourly = workerSessions.filter(({ time }) => time > 0).slice(0, 10).map(({ earned, time }) => earned / time)
+  const equalizer = Array.from({ length: 10 }, (_, index) => hourly[index] ?? 0)
+  const hours = Math.floor(sessionMs / 3600000)
+  const minutes = Math.floor(sessionMs / 60000) % 60
+  const sessionLabel = hours ? t('dur_hm')(hours, minutes) : t('dur_m')(minutes)
+  const goalTotal = allRecords.reduce((sum, record) => sum + record.usd, 0)
   const goals = profile.goals.filter(goal => Number.isFinite(goal.targetAmount) && goal.targetAmount > 0)
   const goal = goals.find(goal => goal.targetAmount > goalTotal) ?? goals[0]
-
-  let streak = 0
-  const last = new Date(today)
-  if (!daily.has(todayKey)) last.setDate(last.getDate() - 1)
-  while (daily.has(localDayKey(last))) {
-    streak += 1
-    last.setDate(last.getDate() - 1)
-  }
+  const types = Array.from(typeCount.entries(), ([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count)
+  const monthlyCount = types.reduce((sum, item) => sum + item.count, 0)
+  const volumeChange = deltaPercent(monthlyCount, previousMonthCount)
+  const date = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(today)
+  const currency = (value: number) => <NumberFlow locales="en-US" format={usdFormat} value={value} />
 
   return (
-    <div className="workers-overview">
-      <div className="dashboard-metrics stagger">
-        <MetricTile tone="blue" icon={Wallet} title={t('fin_total_income')} value={fmtUsd(totalUsd)}
-          detail={fmtUah(usdToUah(totalUsd, toUah))} series={week.map(day => day.rub)} />
-        <MetricTile tone="mint" icon={TrendingUp} title={t('stats_today')} value={fmtUsd(todayUsd)}
-          detail={fmtUah(usdToUah(todayUsd, toUah))} series={week.map(day => day.count)} />
-        <MetricTile tone="peach" icon={Flame} title={t('stats_activity')} value={streak ? t('days_count')(streak) : '—'}
-          detail={streak ? t('streak_hint') : undefined} series={week.map(day => Number(day.count > 0))} />
-        <MetricTile tone="sand" icon={Zap} title={t('stats_time_money')} value={pace > 0 ? t('per_hour')(fmtUsd(pace)) : '—'}
-          detail={sessionMs > 0 ? `${t('stats_sessions_label')} ${sessionLabel}` : undefined}
-          series={workerSessions.filter(({ time }) => time > 0).slice(0, 7).map(({ time, earned }) => earned / time)} />
+    <>
+      <WorkspacePageHeading title={t('workers_title')} status={t('workers_count')(workers.length)} />
+      <div className="dashboard-toolbar">
+        <SegmentedControl value={scope} onChange={setScope} label={t('dashboard_record_count')} options={[
+          { value: 'all', label: t('dashboard_view') },
+          { value: 'payments', label: t('dashboard_payments') },
+          { value: 'refunds', label: t('dashboard_refunds') },
+        ]} />
+        <p className="dashboard-as-of"><Clock size={14} aria-hidden="true" />{date}, {t('dashboard_month_to_date')}</p>
+        <div className="dashboard-toolbar-actions">
+          <Link to="/stats" className="workspace-button"><BarChart3 size={15} aria-hidden="true" />{t('fin_analytics')}</Link>
+          <button type="button" onClick={onAdd} className="workspace-button workspace-button-primary">
+            <Plus size={16} aria-hidden="true" />{t('workers_new')}
+          </button>
+        </div>
       </div>
-      <div className="dashboard-widgets stagger">
-        <GoalGauge goal={goal} totalUsd={goalTotal} />
-        <section className="dashboard-earnings glass-light">
-          <div className="dashboard-earnings-header">
-            <h2>{t('dashboard_revenue')}</h2>
-            <SegmentedControl label={t('dashboard_period')} options={periods.map(value => ({ value, label: t('range_days')(value) }))}
-              value={period} onChange={setPeriod} />
-          </div>
-          <EarningsChart key={period} bars={incomeBars(daily, today, period, fromRub)} />
-          <Link to="/stats" className="dashboard-analytics">
-            {t('fin_analytics')} <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
+
+      <div className="dashboard-board">
+        <section className="dashboard-metrics" aria-label={t('stats_overview')}>
+          <Metric tone="ink" label={t('fin_total_income')} value={currency(totalUsd)} href="/finance" link={t('fin_history')}
+            visual={<MiniBars data={monthlyUsd} />} context={monthChange === null ? fmtUah(usdToUah(totalUsd, toUah)) :
+              <><Delta value={monthChange} /> <span className="metric-compare-caption">{t('dashboard_month_compare')}</span></>} />
+          <Metric tone="white" label={t('stats_today')} value={currency(todayUsd)} href="/stats" link={t('fin_analytics')}
+            visual={<MiniSpark values={readings.map(item => item.usd)} />} context={dayChange === null ? fmtUah(usdToUah(todayUsd, toUah)) :
+              <><Delta value={dayChange} /> <span className="metric-compare-caption">{t('dashboard_yesterday_compare')}</span></>} />
+          <Metric tone="ash" label={t('stats_activity')} value={streak ? t('days_count')(streak) : '—'} href="/stats" link={t('stats_activity')}
+            visual={<MiniRing progress={activeWeek} />} context={streak ? t('streak_hint') : t('no_data')} />
+          <Metric tone="stone" label={t('stats_time_money')} value={pace > 0 ? t('per_hour')(fmtUsd(pace)) : '—'} href="/stats" link={t('stats_session_history')}
+            visual={<MiniBars data={equalizer} equalizer />} context={sessionMs > 0 ? `${t('stats_sessions_label')} ${sessionLabel}` : t('no_data')} />
         </section>
+        <GoalGauge goal={goal} totalUsd={goalTotal} />
+        <MonthlyRevenue records={records} today={today} />
+        <ActivityByTime records={records} today={today} />
+        <OperationDonut title={t('dashboard_record_count')} hint={t('dashboard_type_hint')} counts={types}
+          detail={volumeChange !== null && <p className="distribution-detail">{t('dashboard_month_compare')} <Delta value={volumeChange} /></p>} />
       </div>
-    </div>
+    </>
   )
 }

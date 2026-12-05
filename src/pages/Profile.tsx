@@ -1,10 +1,12 @@
-﻿import { useState, useEffect, useRef, useMemo } from 'react'
-import { Plus, Target, Zap, Settings, Trash2, Copy, Key, Mail, Link2, Import } from 'lucide-react'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { Plus, Target, Settings, Trash2, Copy, Key, Mail, Link2, Import } from 'lucide-react'
 import { useStore } from '@/store'
 import { CreditCard } from '@/components/CreditCard'
 import { GoalShowcaseCard } from '@/components/GoalShowcaseCard'
 import { LanguageSelector } from '@/components/LanguageSelector'
 import { BottomSheet } from '@/components/BottomSheet'
+import { SegmentedControl } from '@/components/SegmentedControl'
+import { WorkspacePageHeading } from '@/components/WorkspaceNavigation'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah, getLevelInfo } from '@/types'
 import { useT } from '@/i18n'
 
@@ -47,8 +49,9 @@ function Confetti({ active }: { active: boolean }) {
 const GOAL_EMOJIS = ['📱', '💻', '🚗', '✈️', '👟', '⌚', '🏠', '🎮', '💎', '🔥']
 const GOAL_COLORS = ['#7c5cfc', '#22d3a5', '#fbbf24', '#ff5f7e', '#60a5fa', '#f472b6']
 
-export default function Profile() {
+export default function Profile({ dark, setDark }: { dark: boolean; setDark: (dark: boolean) => void }) {
   const t = useT()
+  const [section, setSection] = useState<'overview' | 'balance' | 'goals'>('overview')
   const { profile, profits, anketas, addGoal, deleteGoal, updateSettings, addAppleId, importAppleIds, removeAppleId, setOpenedGoalId } = useStore()
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
 
@@ -130,86 +133,99 @@ export default function Profile() {
   }
 
   return (
-    <div className="pb-28 md:pb-9 w-full max-w-6xl mx-auto">
+    <div className="design-wide pb-28 md:pb-9">
       <Confetti active={showConfetti} />
-      <div className="design-section-heading">
-        <h1 className="display-title">{t('nav_profile')}</h1>
-        <div className="design-language relative z-30"><LanguageSelector /></div>
-      </div>
-      <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
-      <div>
-      {/* Profile card */}
-      <div className="card-gradient rounded-3xl p-5 mb-6 relative overflow-hidden">
-        <div className="flex items-center gap-4 mb-5">
-          <div className="w-14 h-14 rounded-2xl bg-accent/20 border border-accent/30 flex items-center justify-center">
-            <span className="text-2xl">👑</span>
-          </div>
-          <div className="min-w-0 flex-1 relative">
-            <h2 className="design-heading text-xl font-bold text-text break-words">{profile.name}</h2>
-            <div className="flex items-center gap-1.5 text-text-muted text-sm">
-              <Zap size={12} />
-              <span>{t('level_label')} {levelInfo.level}</span>
+      <WorkspacePageHeading title={t('nav_profile')} status={fmtUsd(totalUsd)} />
+      <SegmentedControl value={section} onChange={setSection} label={t('nav_profile')} options={[
+        { value: 'overview', label: t('profile_nav_overview') },
+        { value: 'balance', label: t('card_tab') },
+        { value: 'goals', label: t('goals_header') },
+      ]} />
+
+      {section === 'overview' && (
+        <div className="profile-sections">
+          <section className="dashboard-panel">
+            <header className="dashboard-panel-head"><h2>{t('nav_profile')}</h2></header>
+            <div className="profile-identity">
+              <div className="profile-identity-card">
+                <span className="profile-avatar" aria-hidden="true">{profile.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase() || '♛'}</span>
+                <h3>{profile.name}</h3>
+                <p>{t('level_label')} {levelInfo.level}</p>
+              </div>
+              <div className="profile-setting-grid">
+                <div>
+                  <p className="profile-setting-label">{t('settings_rub_usd')}</p>
+                  <p className="profile-field">{r2u}</p>
+                </div>
+                <div>
+                  <p className="profile-setting-label">{t('settings_usd_uah')}</p>
+                  <p className="profile-field">{u2ua}</p>
+                </div>
+                <div className="profile-level">
+                  <div className="profile-level-label">
+                    <span>{levelInfo.currentXp.toLocaleString()} ₴</span>
+                    <span>{levelInfo.neededXp.toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</span>
+                  </div>
+                  <div className="profile-level-track" role="progressbar" aria-label={t('level_label')} aria-valuenow={Math.round(levelInfo.progress * 100)}>
+                    <span style={{ width: `${levelInfo.progress * 100}%` }} />
+                  </div>
+                </div>
+                <button type="button" onClick={() => setShowSettings(true)} className="workspace-button justify-self-start">
+                  <Settings size={15} aria-hidden="true" />{t('settings_title')}
+                </button>
+              </div>
             </div>
-          </div>
-          <button type="button" aria-label={t('settings_title')} onClick={() => setShowSettings(true)} className="p-2 rounded-full text-text-muted hover:text-text hover:bg-text/5">
-            <Settings size={18} />
-          </button>
-        </div>
-
-        <div className="mb-1.5 flex justify-between text-xs text-text-muted relative">
-          <span>{levelInfo.currentXp.toLocaleString()} ₴</span>
-          <span>{levelInfo.neededXp.toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</span>
-        </div>
-        <div className="h-1.5 bg-text/10 rounded-full overflow-hidden mb-4 relative">
-          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'var(--ui-accent)' }} />
-        </div>
-
-      </div>
-
-      {/* Balance Card */}
-      <CreditCard balancePrimary={fmtUsd(totalUsd)} balanceSecondary={fmtUah(totalUah)} />
-
-      </div>
-      <div>
-      {/* Goals */}
-      <div className="flex items-center justify-between mb-4 px-1">
-        <h3 className="text-base font-bold text-text flex items-center gap-2">
-          <Target size={16} className="text-accent-light" />
-          {t('goals_header')}
-        </h3>
-        <button onClick={() => setShowAddGoal(true)} className="flex items-center gap-1.5 text-accent-light text-sm font-medium">
-          <Plus size={14} />
-          {t('goals_add')}
-        </button>
-      </div>
-
-      {profile.goals.length === 0 ? (
-        <div className="glass-light rounded-2xl p-10 flex flex-col items-center gap-3 text-center">
-          <div className="w-14 h-14 rounded-2xl glass-light flex items-center justify-center text-2xl">🎯</div>
-          <p className="text-text-muted text-sm">{t('goals_empty')}</p>
-          <button onClick={() => setShowAddGoal(true)} className="btn-gradient px-5 py-2.5 rounded-xl text-sm font-semibold shadow-glow-sm">
-            {t('goals_add')}
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-5">
-          {/* One per row: two-up squeezed the artwork and the progress readout
-              into ~320px and clipped the title. */}
-          {profile.goals.map(goal => (
-            <GoalShowcaseCard
-              key={goal.id}
-              goal={goal}
-              totalUsd={totalUsd}
-              fmtUsd={fmtUsd}
-              onDelete={deleteGoal}
-              onOpen={() => setOpenedGoalId(goal.id)}
-            />
-          ))}
+          </section>
+          <section className="dashboard-panel profile-appearance">
+            <header className="dashboard-panel-head"><h2>{t('profile_nav_appearance')}</h2></header>
+            <div className="profile-setting-row">
+              <p>{t('profile_theme')}</p>
+              <SegmentedControl value={dark ? 'dark' : 'light'} onChange={value => setDark(value === 'dark')} label={t('profile_theme')}
+                options={[{ value: 'light', label: t('profile_light') }, { value: 'dark', label: t('profile_dark') }]} />
+            </div>
+            <div className="profile-setting-row">
+              <p>{t('profile_language')}</p>
+              <div className="design-language relative z-30"><LanguageSelector /></div>
+            </div>
+          </section>
         </div>
       )}
 
-      </div>
-      </div>
+      {section === 'balance' && (
+        <section className="dashboard-panel profile-sections">
+          <header className="dashboard-panel-head"><h2>{t('card_tab')}</h2></header>
+          <CreditCard balancePrimary={fmtUsd(totalUsd)} balanceSecondary={fmtUah(totalUah)} />
+        </section>
+      )}
+
+      {section === 'goals' && (
+        <section className="dashboard-panel profile-sections">
+          <header className="dashboard-panel-head">
+            <h2><Target size={15} aria-hidden="true" />{t('goals_header')}</h2>
+            <div className="dashboard-panel-actions">
+              <button type="button" onClick={() => setShowAddGoal(true)} className="workspace-button workspace-button-primary">
+                <Plus size={15} aria-hidden="true" />{t('goals_add')}
+              </button>
+            </div>
+          </header>
+          {profile.goals.length === 0 ? (
+            <p className="worker-directory-empty">{t('goals_empty')}</p>
+          ) : (
+            <div className="profile-goal-grid">
+              {profile.goals.map(goal => (
+                <GoalShowcaseCard
+                  key={goal.id}
+                  goal={goal}
+                  totalUsd={totalUsd}
+                  fmtUsd={fmtUsd}
+                  onDelete={deleteGoal}
+                  onOpen={() => setOpenedGoalId(goal.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Add goal sheet */}
       <BottomSheet
