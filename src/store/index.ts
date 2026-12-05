@@ -151,6 +151,14 @@ function withDefaultArtwork(goal: Goal, def: Goal): Goal {
 }
 
 const DEFAULT_APPLE_IDS: AppleIdEntry[] = [
+  { email: 'yaretsilavita04031994@hotmail.com', 
+    password: '3Bq4vmd2_',
+    smsLink: 'https://sms-555.com/5/cacgbcafahdcfidlwn8ug2asfewjd7rz',
+  },
+  { email: 'keenedemonica23082003@hotmail.com', 
+    password: '3Bq4vmd2_',
+    smsLink: 'https://sms-555.com/5/cacgbcafahdhahguxa0sqivkx5gcp7tv',
+  },
   { email: 'cvasqhall2h4@icloud.com', 
     password: 'Aa1237879',
     smsLink: 'https://sms-555.com/cacgbbbeadeaehf2c7wvhozd11uzcdui',
