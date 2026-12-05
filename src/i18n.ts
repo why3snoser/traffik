@@ -18,6 +18,8 @@ function counted(n: number, singular: string, few: string, many: string) {
 
 const T = {
   en: {
+    goal_collected: "Saved",
+    profile_card_activity: "Recent operations",
     card_tab: "Balance card",
     profile_theme: "Theme",
     profile_light: "Light",
@@ -337,6 +339,8 @@ const T = {
     profit_sum_short: 'Amount',
   },
   uk: {
+    goal_collected: "Накопичено",
+    profile_card_activity: "Останні операції",
     card_tab: "Балансова картка",
     profile_theme: "Тема",
     profile_light: "Світла",
@@ -633,6 +637,8 @@ const T = {
     profit_sum_short: 'Сума',
   },
   ru: {
+    goal_collected: "Накоплено",
+    profile_card_activity: "Последние операции",
     card_tab: "Карта",
     profile_theme: "Тема",
     profile_light: "Светлая",

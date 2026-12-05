@@ -13,7 +13,7 @@ import { useStore } from '@/store'
 import { fmtUah, fmtUsd, rubToUsd, usdToUah, type ProfitType } from '@/types'
 
 type Scope = 'all' | 'payments' | 'refunds'
-type Tone = 'ink' | 'white' | 'ash' | 'stone'
+type Tone = 'featured' | 'white' | 'ash' | 'stone'
 
 function deltaPercent(current: number, previous: number) {
   return previous > 0 ? (current - previous) / previous * 100 : null
@@ -182,7 +182,7 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
 
       <div className="dashboard-board">
         <section className="dashboard-metrics" aria-label={t('stats_overview')}>
-          <Metric tone="ink" label={t('fin_total_income')} value={currency(totalUsd)} href="/finance" link={t('fin_history')}
+          <Metric tone="featured" label={t('fin_total_income')} value={currency(totalUsd)} href="/finance" link={t('fin_history')}
             visual={<MiniBars data={monthlyUsd} />} context={monthChange === null ? fmtUah(usdToUah(totalUsd, toUah)) :
               <><Delta value={monthChange} /> <span className="metric-compare-caption">{t('dashboard_month_compare')}</span></>} />
           <Metric tone="white" label={t('stats_today')} value={currency(todayUsd)} href="/stats" link={t('fin_analytics')}

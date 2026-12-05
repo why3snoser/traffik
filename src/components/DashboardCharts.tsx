@@ -96,9 +96,8 @@ export function GoalGauge({ goal, totalUsd }: { goal?: Goal; totalUsd: number })
             <svg viewBox="0 0 240 136" aria-hidden="true">
               <defs>
                 <linearGradient id={`gauge-${id}`}>
-                  <stop offset="0%" stopColor="#92928e" />
-                  <stop offset="62%" stopColor="#eef0ee" />
-                  <stop offset="100%" stopColor="#fff" />
+                  <stop offset="0%" stopColor="var(--goal-gauge-start)" />
+                  <stop offset="100%" stopColor="var(--goal-gauge-end)" />
                 </linearGradient>
               </defs>
               {Array.from({ length: 31 }, (_, index) => {

@@ -375,7 +375,7 @@ export default function Stats() {
 
       <section className="stats-metrics stagger" aria-label={t('stats_overview')}>
         {cards.map(({ key, label, value, variation, detail }, index) => (
-          <article key={key} className={index === 0 ? 'metric-tile metric-tile-ink' : 'metric-tile'}>
+          <article key={key} className={index === 0 ? 'metric-tile metric-tile-featured' : 'metric-tile'}>
             <h2 className="metric-title">{label}</h2>
             <p className="metric-value">{value}</p>
             <p className="metric-detail stats-metric-copy">

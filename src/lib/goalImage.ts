@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Goal, GoalVariant } from '@/types'
 
 /**
- * Shared layout rules for goal artwork.
+ * Shared image rules for goal cards and circular product artwork.
  *
  * Goals come in two kinds. Cutout artwork (products on transparent
  * backgrounds) sits inside a round frame; photos of people or places get no
@@ -28,28 +28,9 @@ export const GOAL_SAFE_INSET = 'p-[15%]'
  */
 export const GOAL_SAFE_INSET_FLOATING = 'p-[17%]'
 
-/** Bob amplitude as a fraction of the frame, so it scales with the frame. */
-export const GOAL_FLOAT_AMPLITUDE = '2.5%'
-
-/**
- * One fluid sizing idiom for both frames: `aspect-square` derives the height
- * from the width, so each frame has a single source of truth and there is no
- * per-breakpoint height to keep in sync.
- */
+/** Goal preview sizes used by the cards in the profile. */
 export const GOAL_FRAME_CARD = 'w-[clamp(7rem,28vw,12rem)] aspect-square'
-/**
- * The showcase frame is orbited by a ring at `inset-[-20%]`, so the circle it
- * actually occupies is 1.4× this width — in both axes. Sizing off `vmin` alone
- * pinned a phone to the 20rem floor and pushed that ring 100px past the screen
- * edge; capping on `vh` too keeps it inside a short desktop window.
- */
-export const GOAL_FRAME_SHOWCASE = 'w-[min(28.125rem,max(42vmin,62vw),46vh)] aspect-square'
-
-/** Portrait photo frames for `imageFit: 'cover'` goals (memories, people). */
 export const GOAL_FRAME_PHOTO_CARD = 'w-[clamp(7.5rem,28vw,12.5rem)] aspect-[4/5]'
-/** Taller than it is wide, so the height cap does the work on short screens. */
-export const GOAL_FRAME_PHOTO_SHOWCASE = 'w-[min(22rem,max(36vmin,56vw),38vh)] aspect-[4/5]'
-export const GOAL_FRAME_PORTRAIT_SHOWCASE = 'w-[min(22rem,68vw,40svh)] aspect-[4/5]'
 
 export const BUSINKA_GOAL_ID = 'goal-angelina'
 export const BUSINKA_GOAL_TITLE = 'Бусінка'
@@ -149,7 +130,7 @@ export function goalPhotoStyle(objectPosition?: string): CSSProperties {
   }
 }
 
-/** Structural subset of `Goal` (and of the showcase's ProductData). */
+/** Structural subset of `Goal` and of the showcase artwork. */
 export interface GoalImageSource {
   imageFit?: 'contain' | 'cover'
   imageScale?: number

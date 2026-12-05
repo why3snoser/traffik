@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { Plus, Target, Settings, Trash2, Copy, Key, Mail, Link2, Import } from 'lucide-react'
+import { Plus, Target, Trash2, Copy, Key, Mail, Link2, Import } from 'lucide-react'
 import { useStore } from '@/store'
-import { CreditCard } from '@/components/CreditCard'
+import { ProfileCardPanel, ProfileOverview, type ProfileIncome } from '@/components/ProfilePanels'
 import { GoalShowcaseCard } from '@/components/GoalShowcaseCard'
-import { LanguageSelector } from '@/components/LanguageSelector'
 import { BottomSheet } from '@/components/BottomSheet'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { WorkspacePageHeading } from '@/components/WorkspaceNavigation'
-import { rubToUsd, usdToUah, fmtUsd, fmtUah, getLevelInfo } from '@/types'
+import { rubToUsd, usdToUah, fmtUsd, getLevelInfo } from '@/types'
 import { useT } from '@/i18n'
+import { localDayKey, startOf } from '@/lib/dates'
 
 const CONFETTI_COLORS = ['#e5dccb', '#f5efe2', '#E5C878', '#F0647A', '#ffffff', '#faf6ed']
 
@@ -87,10 +87,43 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
     return set
   }, [anketas])
 
-  const totalRub = profits.reduce((s, p) => s + p.myShare, 0)
-  const totalUsd = rubToUsd(totalRub, r2u)
-  const totalUah = usdToUah(totalUsd, u2ua)
-  const levelInfo = getLevelInfo(totalUah)
+  const today = +startOf('day')
+  const monthStart = +startOf('month')
+  const income = useMemo<ProfileIncome>(() => {
+    const dailyRub = new Map<string, number>()
+    let totalRub = 0
+    let todayRub = 0
+    let monthRub = 0
+    let monthCount = 0
+    for (const profit of profits) {
+      const date = new Date(profit.createdAt)
+      totalRub += profit.myShare
+      if (!Number.isFinite(date.getTime())) continue
+      if (+date >= today) todayRub += profit.myShare
+      if (+date >= monthStart) {
+        monthRub += profit.myShare
+        monthCount += 1
+      }
+      const key = localDayKey(date)
+      dailyRub.set(key, (dailyRub.get(key) ?? 0) + profit.myShare)
+    }
+
+    const totalUsd = rubToUsd(totalRub, r2u)
+    return {
+      totalUsd,
+      totalUah: usdToUah(totalUsd, u2ua),
+      todayUsd: rubToUsd(todayRub, r2u),
+      monthUsd: rubToUsd(monthRub, r2u),
+      monthCount,
+      daily: Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(today)
+        day.setDate(day.getDate() + index - 6)
+        return rubToUsd(dailyRub.get(localDayKey(day)) ?? 0, r2u)
+      }),
+    }
+  }, [profits, today, monthStart, r2u, u2ua])
+  const { totalUsd } = income
+  const levelInfo = getLevelInfo(income.totalUah)
 
   useEffect(() => {
     profile.goals.forEach(goal => {
@@ -143,59 +176,13 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
       ]} />
 
       {section === 'overview' && (
-        <div className="profile-sections">
-          <section className="dashboard-panel">
-            <header className="dashboard-panel-head"><h2>{t('nav_profile')}</h2></header>
-            <div className="profile-identity">
-              <div className="profile-identity-card">
-                <span className="profile-avatar" aria-hidden="true">{profile.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase() || '♛'}</span>
-                <h3>{profile.name}</h3>
-                <p>{t('level_label')} {levelInfo.level}</p>
-              </div>
-              <div className="profile-setting-grid">
-                <div>
-                  <p className="profile-setting-label">{t('settings_rub_usd')}</p>
-                  <p className="profile-field">{r2u}</p>
-                </div>
-                <div>
-                  <p className="profile-setting-label">{t('settings_usd_uah')}</p>
-                  <p className="profile-field">{u2ua}</p>
-                </div>
-                <div className="profile-level">
-                  <div className="profile-level-label">
-                    <span>{levelInfo.currentXp.toLocaleString()} ₴</span>
-                    <span>{levelInfo.neededXp.toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</span>
-                  </div>
-                  <div className="profile-level-track" role="progressbar" aria-label={t('level_label')} aria-valuenow={Math.round(levelInfo.progress * 100)}>
-                    <span style={{ width: `${levelInfo.progress * 100}%` }} />
-                  </div>
-                </div>
-                <button type="button" onClick={() => setShowSettings(true)} className="workspace-button justify-self-start">
-                  <Settings size={15} aria-hidden="true" />{t('settings_title')}
-                </button>
-              </div>
-            </div>
-          </section>
-          <section className="dashboard-panel profile-appearance">
-            <header className="dashboard-panel-head"><h2>{t('profile_nav_appearance')}</h2></header>
-            <div className="profile-setting-row">
-              <p>{t('profile_theme')}</p>
-              <SegmentedControl value={dark ? 'dark' : 'light'} onChange={value => setDark(value === 'dark')} label={t('profile_theme')}
-                options={[{ value: 'light', label: t('profile_light') }, { value: 'dark', label: t('profile_dark') }]} />
-            </div>
-            <div className="profile-setting-row">
-              <p>{t('profile_language')}</p>
-              <div className="design-language relative z-30"><LanguageSelector /></div>
-            </div>
-          </section>
-        </div>
+        <ProfileOverview profile={profile} income={income} operationCount={profits.length} levelInfo={levelInfo}
+          dark={dark} setDark={setDark} onOpenCard={() => setSection('balance')}
+          onEditRates={() => setShowSettings(true)} onOpenGoal={setOpenedGoalId} />
       )}
 
       {section === 'balance' && (
-        <section className="dashboard-panel profile-sections">
-          <header className="dashboard-panel-head"><h2>{t('card_tab')}</h2></header>
-          <CreditCard balancePrimary={fmtUsd(totalUsd)} balanceSecondary={fmtUah(totalUah)} />
-        </section>
+        <ProfileCardPanel income={income} profits={profits} rubRate={r2u} uahRate={u2ua} />
       )}
 
       {section === 'goals' && (

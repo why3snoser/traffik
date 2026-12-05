@@ -60,7 +60,7 @@ export default function Finance() {
         ].map(({ id, label }) => {
           const usd = totals[id as Period]
           return (
-            <article key={id} className={id === 'all' ? 'metric-tile metric-tile-ink' : 'metric-tile'}>
+            <article key={id} className={id === 'all' ? 'metric-tile metric-tile-featured' : 'metric-tile'}>
               <h2 className="metric-title">{label}</h2>
               <p className="metric-value">{fmtUsd(usd)}</p>
               <p className="metric-detail">{fmtUah(usdToUah(usd, u2ua))}</p>
