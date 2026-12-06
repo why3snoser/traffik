@@ -358,7 +358,8 @@ set search_path = ''
 as $$
 begin
   perform pg_advisory_xact_lock(71289, 2);
-  delete from traffik_private.soft_profile_subscription_emails;
+  delete from traffik_private.soft_profile_subscription_emails
+    where worker_id is not null;
   update public.soft_profile_premium set subscription_linked = false
     where subscription_linked = true;
 end;
