@@ -8,7 +8,7 @@ import { useT } from '@/i18n'
 
 function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId: string }) {
   const t = useT()
-  const { profiles, status, premiumIssue, marked, subscriptions, privateCards } = useLiveSoftProfiles(workerId, true)
+  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, subscription } = useLiveSoftProfiles(workerId, true)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const profile = profiles.find(candidate => candidate.id === profileId)
 
@@ -38,8 +38,8 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
           </p>}
           <AnketaLocations layout={layout} onLayoutChange={setLayout}>
             <LiveSoftLocationCard profile={profile} layout={layout}
-              premiumMarked={marked.has(profile.id)}
-              subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} />
+              premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
+              subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} subscription={subscription} />
           </AnketaLocations>
         </div>
       )}

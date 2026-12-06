@@ -215,7 +215,8 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  perform traffik_private.require_soft_editor_key(p_editor_key);
+  -- Public subscription editing for synced profiles (no sign-in required).
+  -- Profile membership check below still prevents arbitrary profile IDs.
   if not exists (
     select 1
     from public.soft_profile_snapshots as snapshot
