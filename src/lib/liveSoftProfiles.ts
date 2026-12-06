@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 
 export type SoftProfile = {
@@ -23,11 +24,10 @@ type PrivateCards = {
   occupied_emails: string[]
 }
 
-let sessionEditorKey = ''
-
-async function getPrivateCards(workerId: string, editorKey: string, signal?: AbortSignal) {
-  const request = supabase.rpc('get_soft_profile_cards', { p_worker_id: workerId, p_editor_key: editorKey })
-  const { data, error } = await (signal ? request.abortSignal(signal) : request)
+async function getPrivateCards(workerId: string, signal: AbortSignal) {
+  const { data, error } = await supabase.rpc('get_soft_profile_cards', {
+    p_worker_id: workerId, p_editor_key: null,
+  }).abortSignal(signal)
   return { data: data as unknown as PrivateCards | null, error }
 }
 
@@ -43,30 +43,44 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
     profiles: [], status: 'loading', premiumIssue: 'loading', marked: new Set(), subscriptions: new Set(),
   })
   const [revision, setRevision] = useState(0)
-  const [editorKey, setEditorKey] = useState(loadPrivateCards ? sessionEditorKey : '')
-  const [privateCards, setPrivateCards] = useState<PrivateCards | null>(null)
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [privateResult, setPrivateResult] = useState<{
+    userId: string
+    cards: PrivateCards | null
+    issue: 'denied' | 'unavailable' | null
+  } | null>(null)
+  const userId = session?.user.id
+  const privateState = privateResult?.userId === userId ? privateResult : null
 
-  function forgetEditorKey() {
-    sessionEditorKey = ''
-    setEditorKey('')
-    setPrivateCards(null)
-  }
+  useEffect(() => {
+    if (!loadPrivateCards) return
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      if (!nextSession) setPrivateResult(null)
+    })
+    return () => subscription.unsubscribe()
+  }, [loadPrivateCards])
 
   useEffect(() => {
     const controller = new AbortController()
     let timer: number | undefined
 
     async function load() {
-      const [{ data, error }, marks, privateResult] = await Promise.all([
+      const [{ data, error }, marks, cardsResult] = await Promise.all([
         supabase.from('soft_profile_snapshots').select('profiles').eq('worker_id', workerId)
           .abortSignal(controller.signal).maybeSingle(),
         supabase.from('soft_profile_premium').select('profile_id,subscription_linked').eq('worker_id', workerId)
           .abortSignal(controller.signal),
-        editorKey ? getPrivateCards(workerId, editorKey, controller.signal) : null,
+        userId ? getPrivateCards(workerId, controller.signal) : null,
       ])
       if (controller.signal.aborted) return
-      if (privateResult?.error?.code === '42501') forgetEditorKey()
-      else if (privateResult?.data) setPrivateCards(privateResult.data)
+      if (userId && cardsResult) {
+        setPrivateResult({
+          userId,
+          cards: cardsResult.data,
+          issue: cardsResult.data ? null : cardsResult.error?.code === '42501' ? 'denied' : 'unavailable',
+        })
+      }
 
       const missing = error?.code === '42P01' || error?.code === 'PGRST205'
       const premiumCode = marks.error?.code
@@ -86,7 +100,7 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [workerId, revision, editorKey])
+  }, [workerId, revision, userId])
 
   function updateMark(profileId: string, marked: boolean, linked?: boolean) {
     setSnapshot(previous => {
@@ -101,35 +115,28 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
     setRevision(value => value + 1)
   }
 
-  async function unlock(key: string) {
-    const { data, error } = await getPrivateCards(workerId, key)
-    if (!error && data) {
-      sessionEditorKey = key
-      setEditorKey(key)
-      setPrivateCards(data)
-    }
-    return error
-  }
-
   async function setPremium(profileId: string, marked: boolean) {
     const { error } = await supabase.rpc('set_soft_profile_premium', {
-      p_worker_id: workerId, p_profile_id: profileId, p_marked: marked, p_editor_key: editorKey,
+      p_worker_id: workerId, p_profile_id: profileId, p_marked: marked, p_editor_key: null,
     })
     if (!error) {
       if (!marked) updateEmail(profileId, null)
       updateMark(profileId, marked)
-    } else if (error.code === '42501') forgetEditorKey()
+    } else if (error.code === '42501') setRevision(value => value + 1)
     return error
   }
 
   function updateEmail(profileId: string, email: string | null) {
-    setPrivateCards(previous => {
-      if (!previous) return previous
+    setPrivateResult(previous => {
+      if (!previous?.cards || previous.userId !== userId) return previous
       return {
         ...previous,
         cards: {
           ...previous.cards,
-          [profileId]: { ...(previous.cards[profileId] ?? { login: null, password: null }), email },
+          cards: {
+            ...previous.cards.cards,
+            [profileId]: { ...(previous.cards.cards[profileId] ?? { login: null, password: null }), email },
+          },
         },
       }
     })
@@ -137,15 +144,20 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
 
   async function setSubscription(profileId: string, email: string) {
     const { error } = await supabase.rpc('set_soft_profile_subscription', {
-      p_worker_id: workerId, p_profile_id: profileId, p_editor_key: editorKey, p_email: email,
+      p_worker_id: workerId, p_profile_id: profileId, p_editor_key: null, p_email: email,
     })
     if (!error) {
       updateEmail(profileId, email)
       updateMark(profileId, true, true)
-    } else if (error.code === '42501') forgetEditorKey()
-    else if (error.code === '23505') setRevision(value => value + 1)
+    } else if (error.code === '42501' || error.code === '23505') setRevision(value => value + 1)
     return error
   }
 
-  return { ...snapshot, premiumReady: snapshot.premiumIssue === null, privateCards, subscription: { unlock, setSubscription, setPremium } }
+  return {
+    ...snapshot,
+    premiumReady: snapshot.premiumIssue === null,
+    privateCards: privateState?.cards ?? null,
+    access: { session, issue: privateState?.issue ?? null },
+    subscription: { setSubscription, setPremium },
+  }
 }

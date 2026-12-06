@@ -19,10 +19,9 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   const t = useT()
   const appleIds = useStore(state => state.profile.appleIds)
   const anketas = useStore(state => state.anketas)
-  const [editor, setEditor] = useState<'credentials' | 'subscription' | null>(null)
-  const [entryKey, setEntryKey] = useState('')
+  const [subscriptionOpen, setSubscriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<'key' | 'save' | 'occupied' | null>(null)
+  const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
   const copyTimer = useRef<number>()
   const copyRequest = useRef(0)
@@ -47,24 +46,12 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   }
 
   function closeEditor() {
-    setEditor(null)
-    setEntryKey('')
+    setSubscriptionOpen(false)
     setFailure(null)
   }
 
-  async function unlock() {
-    setBusy(true)
-    setFailure(null)
-    try {
-      const error = await subscription.unlock(entryKey.trim())
-      if (error) setFailure(error.code === '42501' ? 'key' : 'save')
-      else if (editor === 'credentials') closeEditor()
-      else setEntryKey('')
-    } catch {
-      setFailure('save')
-    } finally {
-      setBusy(false)
-    }
+  function focusAccess() {
+    document.getElementById('live-soft-access')?.focus()
   }
 
   async function save(action: 'attach' | 'mark' | 'remove', email = '') {
@@ -74,7 +61,7 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
       const error = action === 'attach'
         ? await subscription.setSubscription(profile.id, email)
         : await subscription.setPremium(profile.id, action === 'mark')
-      if (error) setFailure(error.code === '42501' ? 'key' : error.code === '23505' ? 'occupied' : 'save')
+      if (error) setFailure(error.code === '42501' ? 'denied' : error.code === '23505' ? 'occupied' : 'save')
       else closeEditor()
     } catch {
       setFailure('save')
@@ -84,8 +71,8 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   }
 
   const card = privateCards?.cards[profile.id]
-  const occupied = new Set(editor === 'subscription' ? privateCards?.occupied_emails ?? [] : [])
-  if (editor === 'subscription' && privateCards) {
+  const occupied = new Set(subscriptionOpen ? privateCards?.occupied_emails ?? [] : [])
+  if (subscriptionOpen && privateCards) {
     for (const anketa of anketas) {
       for (const city of anketa.cities) {
         if (city.appleId?.email) occupied.add(city.appleId.email.trim().toLowerCase())
@@ -110,35 +97,21 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               status={copyFeedback?.key === 'password' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'password')} />}
             {!card?.login && !card?.password && <p className="px-0.5 text-xs text-text-muted">{t('soft_credentials_missing')}</p>}
           </div>
-        ) : (
-          <button type="button" className="workspace-button" onClick={() => setEditor('credentials')}>
-            {t('soft_credentials_open')}
-          </button>
-        )}
+        ) : <button type="button" className="px-0.5 text-xs text-accent-light hover:underline" onClick={focusAccess}>{t('soft_credentials_open')}</button>}
       </AnketaLinkedData>
 
       <AnketaSubscriptionPanel layout={layout}>
-        {title && <AnketaSubscriptionHeader title={title} onOpen={premiumReady && subscriptionLinked ? () => setEditor('subscription') : undefined} />}
+        {title && <AnketaSubscriptionHeader title={title} onOpen={premiumReady && subscriptionLinked && privateCards ? () => setSubscriptionOpen(true) : undefined} />}
         {card?.email && <LocationCopyRow label="Email" value={card.email} icon={AtSign} compact
           status={copyFeedback?.key === 'subscription' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'subscription')} />}
-        {premiumReady && !subscriptionLinked && <AnketaAddSubscription layout={layout} onClick={() => setEditor('subscription')} />}
+        {!subscriptionLinked && <AnketaAddSubscription layout={layout} onClick={() => {
+          if (privateCards && premiumReady) setSubscriptionOpen(true)
+          else focusAccess()
+        }} disabled={Boolean(privateCards) && !premiumReady} />}
       </AnketaSubscriptionPanel>
 
-      {editor && <BottomSheet open onClose={() => { if (!busy) closeEditor() }}
-        title={editor === 'credentials' ? t('soft_credentials_open') : t('subscription_accounts')}>
-        {!privateCards ? (
-          <form className="grid gap-2" onSubmit={event => {
-            event.preventDefault()
-            if (!busy && entryKey.trim()) void unlock()
-          }}>
-            <label className="text-sm text-text-muted">
-              {t('soft_premium_editor_key')}
-              <input type="password" autoComplete="off" autoFocus required value={entryKey} onChange={event => setEntryKey(event.target.value)}
-                className="mt-1 block w-full rounded-xl border border-border bg-card px-3 py-2 text-text" />
-            </label>
-            <button type="submit" disabled={busy || !entryKey.trim()} className="workspace-button">{t('soft_premium_unlock')}</button>
-          </form>
-        ) : editor === 'subscription' && (
+      {subscriptionOpen && <BottomSheet open onClose={() => { if (!busy) closeEditor() }} title={t('subscription_accounts')}>
+        {privateCards ? (
           <div className="grid gap-2">
             {!appleIds?.length && <p className="text-sm text-text-muted">{t('apple_empty')}</p>}
             {appleIds?.map(appleId => {
@@ -152,9 +125,9 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               {t(premiumMarked ? 'subscription_remove' : 'soft_premium_add')}
             </button>
           </div>
-        )}
+        ) : <p className="text-sm text-text-muted">{t('soft_access_required')}</p>}
         {failure && <p className="mt-2 text-xs text-text-muted" role="status">
-          {t(failure === 'key' ? 'soft_premium_invalid_key' : failure === 'occupied' ? 'apple_busy' : 'soft_premium_unavailable')}
+          {t(failure === 'denied' ? 'soft_access_denied' : failure === 'occupied' ? 'apple_busy' : 'soft_premium_unavailable')}
         </p>}
       </BottomSheet>}
     </AnketaLocationCard>

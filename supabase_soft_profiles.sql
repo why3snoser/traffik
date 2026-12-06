@@ -17,6 +17,12 @@ create table if not exists traffik_private.soft_premium_key (
 revoke all on table traffik_private.soft_premium_key from public, anon, authenticated;
 alter table traffik_private.soft_premium_key enable row level security;
 
+create table if not exists traffik_private.soft_profile_editors (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+revoke all on table traffik_private.soft_profile_editors from public, anon, authenticated;
+alter table traffik_private.soft_profile_editors enable row level security;
+
 create table if not exists public.soft_profile_snapshots (
   worker_id text primary key references public.workers(id) on delete cascade,
   profiles jsonb not null check (jsonb_typeof(profiles) = 'array'),
@@ -184,6 +190,12 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  if p_editor_key is null and exists (
+    select 1 from traffik_private.soft_profile_editors where user_id = auth.uid()
+  ) then
+    return;
+  end if;
+
   if p_editor_key is null or length(p_editor_key) <> 64 or not exists (
     select 1 from traffik_private.soft_premium_key
     where token_hash = sha256(convert_to(p_editor_key, 'UTF8'))

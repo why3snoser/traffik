@@ -108,11 +108,11 @@ export function AnketaSubscriptionHeader({ title, onOpen }: { title: string; onO
   )
 }
 
-export function AnketaAddSubscription({ layout, onClick }: { layout: LocationLayout; onClick: () => void }) {
+export function AnketaAddSubscription({ layout, onClick, disabled }: { layout: LocationLayout; onClick: () => void; disabled?: boolean }) {
   const t = useT()
   return (
-    <button type="button" onClick={onClick}
-      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light ${layout === 'grid' ? 'lg:min-h-10' : ''}`}>
+    <button type="button" onClick={onClick} disabled={disabled}
+      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light disabled:opacity-50 ${layout === 'grid' ? 'lg:min-h-10' : ''}`}>
       <Gift size={14} aria-hidden="true" />{t('subscription_add')}
     </button>
   )

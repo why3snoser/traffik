@@ -4,7 +4,7 @@
 
 ## Подключение
 
-1. В SQL Editor проекта Supabase выполни [supabase_soft_profiles.sql](supabase_soft_profiles.sql). При первом выполнении сохрани `premium_key`, который используется в Traffik при изменении отметки Premium на синхронизированной анкете.
+1. В SQL Editor проекта Supabase выполни [supabase_soft_profiles.sql](supabase_soft_profiles.sql) и выдай доступ к карточкам по инструкции ниже.
 2. В SQL Editor один раз выполни запрос ниже. Он выдаст ключ публикации, а в базе сохранит его хеш. Ключ предназначен для переменных окружения сервера Twinby.
 
 ```sql
@@ -29,6 +29,14 @@ Traffik получает ID, номер анкеты в пресете, назв
 
 ## Обновление существующего синка
 
-Выполни обновлённый [supabase_soft_profiles.sql](supabase_soft_profiles.sql) в SQL Editor. При первом выпуске сохрани значение `premium_key` из результата на своём устройстве. При повторном запуске действует ранее выданный ключ. Опубликуй обновлённые Traffik и Twinby. В Live from soft нажми «Добавить подписку» у нужного города, открой форму с `premium_key` и укажи адрес почты. Twinby покажет «Premium · Traffik» у этой анкеты после очередной синхронизации.
+Выполни обновлённый [supabase_soft_profiles.sql](supabase_soft_profiles.sql) в SQL Editor. В Supabase → Authentication → Users создай или выбери пользователя с email и паролем. Скопируй его UUID и выдай доступ в SQL Editor.
 
-Traffik держит ключ управления Premium в памяти вкладки до её перезагрузки. Адрес почты хранится в закрытой таблице и отображается в разделе «Аккаунты подписки» после проверки ключа. Связь с городом идёт по ID мембера и анкеты. Twinby получает отметку Premium для отображения у нужной анкеты.
+```sql
+insert into traffik_private.soft_profile_editors (user_id)
+values ('UUID пользователя из Authentication → Users')
+on conflict (user_id) do nothing;
+```
+
+Доступ открывает логины, пароли и управление подписками для всех синхронизированных анкет. После публикации Traffik войди один раз на странице Live from soft. Браузер сохранит сессию. «Добавить подписку» открывает список почт, сохранённых в профиле Traffik. Twinby покажет «Premium · Traffik» после очередной синхронизации.
+
+Для логинов и паролей нужен выпуск Twinby, который публикует данные через `publish_soft_profiles_v2`. На старом Traffik форма ключа использует `premium_key`, который SQL Editor показывал при первом создании. В Supabase хранится его хеш.

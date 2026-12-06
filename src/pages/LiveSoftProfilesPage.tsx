@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, User } from 'lucide-react'
 import { ANKETA_DETAIL_COLUMN, AnketaLocations, type LocationLayout } from '@/components/AnketaLocations'
 import { LiveSoftLocationCard } from '@/components/LiveSoftLocationCard'
+import { LiveSoftAccess } from '@/components/LiveSoftAccess'
 import { useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
 import { useStore } from '@/store'
 import { useT } from '@/i18n'
@@ -10,7 +11,7 @@ import { useT } from '@/i18n'
 function LiveSoftProfilesList({ workerId }: { workerId: string }) {
   const t = useT()
   const worker = useStore(state => state.workers.find(item => item.id === workerId))
-  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, subscription } = useLiveSoftProfiles(workerId, true)
+  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, access, subscription } = useLiveSoftProfiles(workerId, true)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const workerPath = `/workers/${encodeURIComponent(workerId)}`
   const message = status === 'loading' ? t('soft_profiles_loading')
@@ -27,6 +28,7 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
         </Link>
         <h1 className="design-heading text-2xl font-bold text-text">Live from soft</h1>
         {worker && <p className="mt-1 break-words text-sm text-text-muted">{worker.name}</p>}
+        {profiles.length > 0 && <div className="mt-4"><LiveSoftAccess access={access} /></div>}
       </header>
 
       {profiles.length > 0 ? (
