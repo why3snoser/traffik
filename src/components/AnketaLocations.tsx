@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LayoutGrid, LayoutList } from 'lucide-react'
+import { LayoutGrid, LayoutList, MapPin } from 'lucide-react'
 import { useT } from '@/i18n'
 
 export const ANKETA_DETAIL_COLUMN = 'w-full max-w-[44rem]'
@@ -33,5 +33,41 @@ export function AnketaLocations({ layout, onLayoutChange, children }: {
         {children}
       </div>
     </section>
+  )
+}
+
+export function AnketaLocationCard({ city, layout, statusIcon, onCityClick, children }: {
+  city: string
+  layout: LocationLayout
+  statusIcon?: ReactNode
+  onCityClick?: () => void
+  children: ReactNode
+}) {
+  const grid = layout === 'grid'
+  const headingClass = `grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 border-b border-border bg-accent/[0.045] px-3 py-3 text-left sm:px-4 ${grid ? 'lg:h-[4.375rem] lg:shrink-0 lg:items-center' : ''}`
+  const Title = onCityClick ? 'span' : 'h4'
+  const heading = (
+    <>
+      <span className="grid size-9 place-items-center rounded-xl border border-accent/15 bg-accent/[0.08] text-accent-light">
+        <MapPin size={17} aria-hidden="true" />
+      </span>
+      <Title className={`min-w-0 pt-1.5 text-base font-semibold leading-snug text-text [overflow-wrap:anywhere] ${grid ? 'lg:line-clamp-2 lg:pt-0' : ''}`}>
+        {city}
+      </Title>
+      {statusIcon && <span className={`flex items-center pt-2.5 ${grid ? 'lg:pt-0' : ''}`} aria-hidden="true">{statusIcon}</span>}
+    </>
+  )
+
+  return (
+    <article className={`min-w-0 overflow-hidden rounded-[20px] border border-border bg-card ${grid ? 'lg:flex lg:flex-col' : ''}`}>
+      {onCityClick ? (
+        <button type="button" title={city} onClick={onCityClick} className={`${headingClass} transition-colors hover:bg-accent/[0.08]`}>
+          {heading}
+        </button>
+      ) : <header className={headingClass}>{heading}</header>}
+      <div className={`grid gap-3 p-3 sm:p-4 ${grid ? 'lg:flex lg:flex-1 lg:flex-col' : ''}`}>
+        {children}
+      </div>
+    </article>
   )
 }

@@ -1,12 +1,12 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, MapPin, Check, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, Check, type LucideIcon } from 'lucide-react'
 import { useStore } from '@/store'
 import { AppleIdEntry } from '@/types'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useT } from '@/i18n'
 import PhotoLightbox from '@/components/PhotoLightbox'
 import { BottomSheet } from '@/components/BottomSheet'
-import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaLocations } from '@/components/AnketaLocations'
+import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaLocationCard, AnketaLocations } from '@/components/AnketaLocations'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
 
 type CopyStatus = 'copied' | 'failed'
@@ -283,32 +283,11 @@ export default function AnketaDetail() {
               {anketa.cities.map(city => {
                 const { vk, appleId } = city
                 const blocked = city.status === 'blocked'
+                const statusIcon = copied === `city-${city.id}` ? <Check size={16} className="text-success" />
+                  : blocked ? <WifiOff size={15} className="text-danger" /> : <Wifi size={15} className="text-success" />
                 return (
-                  <article key={city.id} className={`min-w-0 overflow-hidden rounded-[20px] border border-border bg-card ${isLocationGrid ? 'lg:flex lg:flex-col' : ''}`}>
-                    <button
-                      type="button"
-                      title={city.city}
-                      onClick={() => copy(city.city, `city-${city.id}`)}
-                      className={`grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 border-b border-border bg-accent/[0.045] px-3 py-3 text-left transition-colors hover:bg-accent/[0.08] sm:px-4 ${isLocationGrid ? 'lg:h-[4.375rem] lg:shrink-0 lg:items-center' : ''}`}
-                    >
-                      <span className="grid size-9 place-items-center rounded-xl border border-accent/15 bg-accent/[0.08] text-accent-light">
-                        <MapPin size={17} aria-hidden="true" />
-                      </span>
-                      <span className={`min-w-0 pt-1.5 text-base font-semibold leading-snug text-text [overflow-wrap:anywhere] ${isLocationGrid ? 'lg:line-clamp-2 lg:pt-0' : ''}`}>
-                        {city.city}
-                      </span>
-                      <span className={`flex items-center pt-2.5 ${isLocationGrid ? 'lg:pt-0' : ''}`} aria-hidden="true">
-                        {copied === `city-${city.id}` ? (
-                          <Check size={16} className="text-success" />
-                        ) : blocked ? (
-                          <WifiOff size={15} className="text-danger" />
-                        ) : (
-                          <Wifi size={15} className="text-success" />
-                        )}
-                      </span>
-                    </button>
-
-                    <div className={`grid gap-3 p-3 sm:p-4 ${isLocationGrid ? 'lg:flex lg:flex-1 lg:flex-col' : ''}`}>
+                  <AnketaLocationCard key={city.id} city={city.city} layout={locationLayout}
+                    statusIcon={statusIcon} onCityClick={() => copy(city.city, `city-${city.id}`)}>
                       <section className="min-w-0 rounded-2xl border border-border bg-text/5 p-2.5 sm:p-3">
                         <h4 className="mb-2 flex items-center gap-2 px-0.5 text-xs font-semibold text-text">
                           <Link2 size={14} className="text-text-muted" aria-hidden="true" />
@@ -448,8 +427,7 @@ export default function AnketaDetail() {
                           </button>
                         )}
                       </section>
-                    </div>
-                  </article>
+                  </AnketaLocationCard>
                 )
               })}
           </AnketaLocations>

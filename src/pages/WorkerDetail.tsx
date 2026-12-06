@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, TrendingUp, User, Trash2, Edit3, ChevronRight } from 'lucide-react'
+import { ArrowLeft, Plus, TrendingUp, User, Trash2, Edit3 } from 'lucide-react'
 import { useStore } from '@/store'
 import { rubToUsd, usdToUah, fmtUsd, fmtUah } from '@/types'
 import { useMemo, useState } from 'react'
@@ -9,6 +9,7 @@ import { WorkerProfitCard } from '@/components/WorkerProfitCard'
 import { WorkerRankBadge } from '@/components/WorkerRankBadge'
 import { BottomSheet } from '@/components/BottomSheet'
 import { LiveSoftProfiles } from '@/components/LiveSoftProfiles'
+import { AnketaListCard } from '@/components/AnketaListCard'
 import { startOf } from '@/lib/dates'
 
 export default function WorkerDetail() {
@@ -147,20 +148,9 @@ export default function WorkerDetail() {
             ) : (
               <div className="flex flex-col gap-2 stagger">
                 {myAnketas.map(anketa => (
-                  <button key={anketa.id} onClick={() => navigate(`/anketas/${anketa.id}`)}
-                    className="glass-light rounded-2xl p-4 text-left active:scale-[0.98] transition-transform flex items-center gap-3 neon-hover">
-                    <div className="w-10 h-10 rounded-xl bg-accent-glow border border-accent/20 flex items-center justify-center flex-shrink-0">
-                      <span className="text-base font-bold gradient-text">{anketa.name.charAt(0)}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-text">{anketa.name}{anketa.age ? `, ${anketa.age}` : ''}</p>
-                      <p className="text-text-muted text-xs mt-0.5">
-                        {t('cities_count')(anketa.cities.length)}
-                        {anketa.telegram && ` · ${anketa.telegram}`}
-                      </p>
-                    </div>
-                    <ChevronRight size={16} className="text-text-muted" />
-                  </button>
+                  <AnketaListCard key={anketa.id} name={anketa.name} age={anketa.age}
+                    cityCount={anketa.cities.length} caption={anketa.telegram}
+                    onOpen={() => navigate(`/anketas/${anketa.id}`)} />
                 ))}
               </div>
             )}

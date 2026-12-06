@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Gift, MapPin } from 'lucide-react'
-import { ANKETA_DETAIL_COLUMN, AnketaLocations, type LocationLayout } from '@/components/AnketaLocations'
+import { ArrowLeft, Gift } from 'lucide-react'
+import { ANKETA_DETAIL_COLUMN, AnketaLocationCard, AnketaLocations, type LocationLayout } from '@/components/AnketaLocations'
 import { useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
 import { useT } from '@/i18n'
 
@@ -42,7 +42,7 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
     }
   }
 
-  const back = <Link to={`/workers/${encodeURIComponent(workerId)}`} state={{ openSoftProfiles: true }} aria-label="Live from soft"
+  const back = <Link to={`/workers/${encodeURIComponent(workerId)}/live`} aria-label="Live from soft"
     className="flex size-9 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:text-text">
     <ArrowLeft size={18} aria-hidden="true" />
   </Link>
@@ -69,12 +69,7 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
       {profile && (
         <div className="flex flex-col items-center gap-4 px-4 md:px-0">
           <AnketaLocations layout={layout} onLayoutChange={setLayout}>
-            <article className="min-w-0 overflow-hidden rounded-[20px] border border-border bg-card">
-              <header className="flex min-h-16 items-center gap-2.5 border-b border-border bg-accent/[0.045] px-3 py-3 sm:px-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-glow text-accent" aria-hidden="true"><MapPin size={16} /></span>
-                <h4 className="min-w-0 flex-1 break-words font-semibold text-text">{profile.city || t('form_city_placeholder')}</h4>
-              </header>
-              <div className="p-3 sm:p-4">
+            <AnketaLocationCard city={profile.city || t('form_city_placeholder')} layout={layout}>
                 <section className="rounded-2xl border border-accent/15 bg-accent/[0.035] p-2.5">
                   <p className="px-2 pt-1 text-xs font-medium text-text-muted" aria-live="polite">
                     {premiumMarked ? t('soft_premium_marked') : profile.premium ? 'Premium' : t('soft_profile_standard')}
@@ -107,8 +102,7 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
                     {t(failure === 'key' ? 'soft_premium_invalid_key' : 'soft_premium_unavailable')}
                   </p>}
                 </section>
-              </div>
-            </article>
+            </AnketaLocationCard>
           </AnketaLocations>
         </div>
       )}

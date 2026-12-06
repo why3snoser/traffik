@@ -9,6 +9,7 @@ import Workers from '@/pages/Workers'
 import WorkerDetail from '@/pages/WorkerDetail'
 import AnketaDetail from '@/pages/AnketaDetail'
 import LiveSoftProfileDetail from '@/pages/LiveSoftProfileDetail'
+import LiveSoftProfilesPage from '@/pages/LiveSoftProfilesPage'
 import AnketaForm from '@/pages/AnketaForm'
 import Finance from '@/pages/Finance'
 import ProfitForm from '@/pages/ProfitForm'
@@ -84,6 +85,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Workers />} />
               <Route path="/workers/:id" element={<WorkerDetail />} />
+              <Route path="/workers/:workerId/live" element={<LiveSoftProfilesPage />} />
               <Route path="/workers/:workerId/live/:profileId" element={<LiveSoftProfileDetail />} />
               <Route path="/workers/:workerId/anketas/new" element={<AnketaForm />} />
               <Route path="/workers/:id/profit/new" element={<ProfitForm />} />
