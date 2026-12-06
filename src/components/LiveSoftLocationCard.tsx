@@ -19,10 +19,12 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   const t = useT()
   const appleIds = useStore(state => state.profile.appleIds)
   const anketas = useStore(state => state.anketas)
+  const removeAllAppleIdsFromCities = useStore(state => state.removeAllAppleIdsFromCities)
   const [subscriptionOpen, setSubscriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
   const [unlinkError, setUnlinkError] = useState('')
+  const [unlinkDone, setUnlinkDone] = useState(false)
   const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
   const copyTimer = useRef<number>()
@@ -51,15 +53,21 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
     setSubscriptionOpen(false)
     setFailure(null)
     setUnlinkError('')
+    setUnlinkDone(false)
   }
 
   async function unlinkAll() {
     if (busy || unlinking || !window.confirm(t('subscription_unlink_all_confirm'))) return
     setUnlinking(true)
     setUnlinkError('')
+    setUnlinkDone(false)
     try {
+      // IN USE combines synced soft subscriptions and ordinary Traffik anketa cities.
+      // Clearing only one source leaves the other visibly occupied.
+      await removeAllAppleIdsFromCities()
       const error = await subscription.unlinkAllSubscriptions()
       if (error) setUnlinkError(`${error.code || 'RPC'}: ${error.message}`)
+      else setUnlinkDone(true)
     } catch (error) {
       setUnlinkError(error instanceof Error ? error.message : 'Network error')
     } finally {
@@ -129,6 +137,7 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               {t(unlinking ? 'subscription_unlinking_all' : 'subscription_unlink_all')}
             </button>
             {unlinkError && <p role="alert" className="break-words text-xs text-danger">{t('subscription_unlink_all_failed')} ({unlinkError})</p>}
+            {unlinkDone && <p role="status" className="text-xs text-success">Почты отвязаны от анкет Traffik и софта.</p>}
             {!appleIds?.length && <p className="text-sm text-text-muted">{t('apple_empty')}</p>}
             {appleIds?.map(appleId => {
               const email = appleId.email.trim().toLowerCase()
