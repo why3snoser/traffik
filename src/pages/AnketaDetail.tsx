@@ -1,49 +1,14 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, Check, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, Check } from 'lucide-react'
 import { useStore } from '@/store'
 import { AppleIdEntry } from '@/types'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useT } from '@/i18n'
 import PhotoLightbox from '@/components/PhotoLightbox'
 import { BottomSheet } from '@/components/BottomSheet'
-import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaLocations, AnketaSubscriptionHeader, AnketaSubscriptionPanel } from '@/components/AnketaLocations'
+import { SubscriptionAccountRow } from '@/components/SubscriptionAccountRow'
+import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaLocations, AnketaSubscriptionHeader, AnketaSubscriptionPanel, LocationCopyRow, type CopyStatus } from '@/components/AnketaLocations'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
-
-type CopyStatus = 'copied' | 'failed'
-
-function LocationCopyRow({ label, value, icon: Icon, status, onCopy, truncate, compact }: {
-  label: string
-  value: string
-  icon: LucideIcon
-  status?: CopyStatus
-  onCopy: (value: string) => void
-  truncate?: boolean
-  compact?: boolean
-}) {
-  const t = useT()
-  const feedback = status === 'copied' ? t('locations_copied') : status === 'failed' ? t('locations_copy_failed') : t('locations_copy')
-
-  return (
-    <button
-      type="button"
-      aria-label={`${t('locations_copy')} ${label}`}
-      onClick={() => onCopy(value)}
-      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-bg/60 px-2.5 text-left transition-colors hover:border-accent/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:gap-3 sm:px-3 ${compact ? 'min-h-[3.25rem] py-1.5 sm:min-h-12' : 'min-h-14 py-2'}`}
-    >
-      <Icon size={15} className="text-text-muted" aria-hidden="true" />
-      <span className="min-w-0">
-        <span className="block text-[11px] font-medium text-text-muted">{label}</span>
-        <span className={`block font-mono text-base text-text sm:text-sm ${truncate ? 'truncate' : '[overflow-wrap:anywhere]'}`}>{value}</span>
-      </span>
-      <span
-        aria-live="polite"
-        className={`rounded-md bg-accent/[0.07] px-1.5 py-1 text-[11px] font-medium ${status === 'copied' ? 'text-success' : status === 'failed' ? 'text-danger' : 'text-accent-light'}`}
-      >
-        {feedback}
-      </span>
-    </button>
-  )
-}
 
 export default function AnketaDetail() {
   const { id } = useParams<{ id: string }>()
@@ -67,6 +32,7 @@ export default function AnketaDetail() {
   const [showPremiumModal, setShowPremiumModal] = useState(false)
   const [selectedCityIdForPremium, setSelectedCityIdForPremium] = useState<string | null>(null)
   const [unlinkStatus, setUnlinkStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
+  const [connectStatus, setConnectStatus] = useState<'idle' | 'pending' | 'occupied' | 'failed'>('idle')
   const [premImportText, setPremImportText] = useState('')
   const [premImportMsg, setPremImportMsg] = useState('')
   const [premAddOpen, setPremAddOpen] = useState(false)
@@ -98,7 +64,8 @@ export default function AnketaDetail() {
 
   const premiumCity = anketa.cities.find(city => city.id === selectedCityIdForPremium)
   const unlinking = unlinkStatus === 'pending'
-  const canConnectPremium = !!premiumCity && !premiumCity.appleId && !unlinking
+  const connecting = connectStatus === 'pending'
+  const canConnectPremium = !!premiumCity && !premiumCity.appleId && !unlinking && !connecting
 
   const handleAddPhotos = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -174,23 +141,30 @@ export default function AnketaDetail() {
   const openPremiumAccounts = (cityId: string) => {
     setSelectedCityIdForPremium(cityId)
     setUnlinkStatus('idle')
+    setConnectStatus('idle')
     setShowPremiumModal(true)
   }
 
   const closePremiumAccounts = () => {
-    if (unlinking) return
+    if (unlinking || connecting) return
     setShowPremiumModal(false)
     setSelectedCityIdForPremium(null)
   }
 
   const handleInstallPremium = async (appleId: AppleIdEntry) => {
     if (!premiumCity || !canConnectPremium || occupiedAppleEmails.has(appleId.email)) return
-    await setAppleIdForCity(anketa.id, premiumCity.id, appleId)
-    closePremiumAccounts()
+    setConnectStatus('pending')
+    try {
+      await setAppleIdForCity(anketa.id, premiumCity.id, appleId)
+      setConnectStatus('idle')
+      closePremiumAccounts()
+    } catch (error) {
+      setConnectStatus(error && typeof error === 'object' && 'code' in error && error.code === '23505' ? 'occupied' : 'failed')
+    }
   }
 
   const handleUnlinkAllAppleIds = async () => {
-    if (unlinking || !window.confirm(t('subscription_unlink_all_confirm'))) return
+    if (unlinking || connecting || !window.confirm(t('subscription_unlink_all_confirm'))) return
     setUnlinkStatus('pending')
     try {
       await removeAllAppleIdsFromCities()
@@ -600,7 +574,7 @@ export default function AnketaDetail() {
           <button
             type="button"
             onClick={handleUnlinkAllAppleIds}
-            disabled={unlinking}
+            disabled={unlinking || connecting}
             className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-50"
           >
             {unlinking ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Unlink size={13} aria-hidden="true" />}
@@ -609,6 +583,11 @@ export default function AnketaDetail() {
         </div>
         {unlinkStatus === 'failed' && (
           <p role="alert" className="mb-3 text-xs text-danger">{t('subscription_unlink_all_failed')}</p>
+        )}
+        {(connectStatus === 'occupied' || connectStatus === 'failed') && (
+          <p className="mb-3 text-xs text-danger" role="status">
+            {t(connectStatus === 'occupied' ? 'apple_busy' : 'soft_premium_unavailable')}
+          </p>
         )}
         {premAddOpen && (
           <div className="mb-3 space-y-2">
@@ -642,65 +621,8 @@ export default function AnketaDetail() {
               const occupied = occupiedAppleEmails.has(appleId.email)
               const canConnect = canConnectPremium && !occupied
               return (
-                <div
-                  key={appleId.email}
-                  className={`rounded-2xl p-3 border transition-colors ${occupied ? 'bg-text/5 border-border opacity-60' : 'bg-card border-border'}`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded flex-shrink-0 ${occupied ? 'bg-white/10 text-text-muted' : 'bg-accent/15 text-accent-light'}`}>
-                        {occupied ? 'In use' : 'Available'}
-                      </span>
-                      <span className="text-xs font-mono text-text truncate">{appleId.email}</span>
-                    </div>
-                    <button
-                      onClick={() => handleInstallPremium(appleId)}
-                      disabled={!canConnect}
-                      className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity ${canConnect ? 'bg-accent text-bg' : 'opacity-40'}`}
-                    >
-                      <ArrowRight size={12} />
-                      Connect
-                    </button>
-                  </div>
-
-                  {/* `max-w-full` + `break-anywhere`: a long email must wrap inside
-                      the pill rather than push the card past the phone's width. */}
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      onClick={() => copy(appleId.email, `a-${appleId.email}`)}
-                      className="flex max-w-full items-center gap-1 px-2 py-1 rounded-lg bg-bg border border-border text-[10px] font-mono text-text text-left break-anywhere"
-                    >
-                      <Copy size={11} className="flex-shrink-0" /> {appleId.email}
-                      {copied === `a-${appleId.email}` && <span className="text-success">✓</span>}
-                    </button>
-                    <button
-                      onClick={() => copy(appleId.password, `ap-${appleId.email}`)}
-                      className="flex max-w-full items-center gap-1 px-2 py-1 rounded-lg bg-bg border border-border text-[10px] font-mono text-text-muted text-left break-anywhere"
-                    >
-                      <Key size={11} className="flex-shrink-0" /> {appleId.password}
-                      {copied === `ap-${appleId.email}` && <span className="text-success">✓</span>}
-                    </button>
-                    {appleId.mailPassword && (
-                      <button
-                        onClick={() => copy(appleId.mailPassword!, `amp-${appleId.email}`)}
-                        className="flex max-w-full items-center gap-1 px-2 py-1 rounded-lg bg-bg border border-border text-[10px] font-mono text-text-muted text-left break-anywhere"
-                      >
-                        <Mail size={11} className="flex-shrink-0" /> {appleId.mailPassword}
-                        {copied === `amp-${appleId.email}` && <span className="text-success">✓</span>}
-                      </button>
-                    )}
-                    {appleId.smsLink && (
-                      <a
-                        href={appleId.smsLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-accent/10 border border-accent/20 text-[10px] font-medium text-accent-light"
-                      >
-                        <Link2 size={11} /> Get code
-                      </a>
-                    )}
-                  </div>
-                </div>
+                <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={occupied}
+                  canConnect={canConnect} copied={copied} copy={copy} onConnect={handleInstallPremium} />
               )
             })
           )}

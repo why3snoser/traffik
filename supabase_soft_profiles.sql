@@ -46,6 +46,7 @@ begin
     raise exception 'Invalid sync key' using errcode = '42501';
   end if;
 
+  perform pg_advisory_xact_lock(71289, 1);
   insert into public.soft_profile_snapshots (worker_id, profiles)
   select snapshot.worker_id, coalesce((
     select jsonb_agg(jsonb_build_object(
@@ -70,6 +71,53 @@ $$;
 revoke all on function public.publish_soft_profiles(jsonb) from public, anon, authenticated;
 grant execute on function public.publish_soft_profiles(jsonb) to anon, authenticated;
 
+create table if not exists traffik_private.soft_profile_credentials (
+  worker_id text not null references public.workers(id) on delete cascade,
+  profile_id text not null check (profile_id ~ '^[0-9a-f]{64}$'),
+  login text,
+  password text,
+  primary key (worker_id, profile_id)
+);
+revoke all on table traffik_private.soft_profile_credentials from public, anon, authenticated;
+alter table traffik_private.soft_profile_credentials enable row level security;
+
+create or replace function public.publish_soft_profiles_v2(p_snapshots jsonb, p_credentials jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.publish_soft_profiles(p_snapshots);
+
+  insert into traffik_private.soft_profile_credentials as stored (worker_id, profile_id, login, password)
+  select incoming.worker_id, incoming.profile_id, nullif(btrim(incoming.login), ''), nullif(incoming.password, '')
+  from jsonb_to_recordset(p_credentials) as incoming(worker_id text, profile_id text, login text, password text)
+  where exists (
+    select 1 from jsonb_to_recordset(p_snapshots) as snapshot(worker_id text, profiles jsonb)
+    cross join lateral jsonb_array_elements(snapshot.profiles) as entry(profile)
+    where snapshot.worker_id = incoming.worker_id and entry.profile ->> 'id' = incoming.profile_id
+  )
+  and coalesce(length(incoming.login), 0) <= 512 and coalesce(length(incoming.password), 0) <= 512
+  on conflict (worker_id, profile_id) do update set login = excluded.login, password = excluded.password
+    where (stored.login, stored.password) is distinct from (excluded.login, excluded.password);
+
+  delete from traffik_private.soft_profile_credentials as stored
+  where exists (select 1 from jsonb_array_elements(p_snapshots) as snapshot(value)
+    where snapshot.value ->> 'worker_id' = stored.worker_id)
+    and not exists (
+      select 1 from jsonb_to_recordset(p_credentials) as incoming(worker_id text, profile_id text, login text, password text)
+      join public.soft_profile_snapshots snapshot on snapshot.worker_id = incoming.worker_id
+      cross join lateral jsonb_array_elements(snapshot.profiles) as entry(profile)
+      where incoming.worker_id = stored.worker_id and incoming.profile_id = stored.profile_id
+        and entry.profile ->> 'id' = stored.profile_id
+        and coalesce(length(incoming.login), 0) <= 512 and coalesce(length(incoming.password), 0) <= 512
+    );
+end;
+$$;
+revoke all on function public.publish_soft_profiles_v2(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.publish_soft_profiles_v2(jsonb, jsonb) to anon, authenticated;
+
 create table if not exists public.soft_profile_premium (
   worker_id text not null references public.workers(id) on delete cascade,
   profile_id text not null check (profile_id ~ '^[0-9a-f]{64}$'),
@@ -93,9 +141,44 @@ create table if not exists traffik_private.soft_profile_subscription_emails (
 revoke all on table traffik_private.soft_profile_subscription_emails from public, anon, authenticated;
 alter table traffik_private.soft_profile_subscription_emails enable row level security;
 
-create or replace function traffik_private.require_soft_profile_editor(
-  p_worker_id text, p_profile_id text, p_editor_key text
-)
+create or replace function traffik_private.check_manual_subscription_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  added_emails text[];
+  previous_cities jsonb := '[]'::jsonb;
+begin
+  if tg_op = 'UPDATE' then
+    previous_cities := coalesce(old.cities, '[]'::jsonb);
+  end if;
+  select array_agg(lower(btrim(entry.city #>> '{appleId,email}'))) into added_emails
+  from jsonb_array_elements(coalesce(new.cities, '[]'::jsonb)) as entry(city)
+  where entry.city #>> '{appleId,email}' is not null
+    and not exists (
+      select 1 from jsonb_array_elements(previous_cities) as previous(city)
+      where (previous.city ->> 'id') = (entry.city ->> 'id')
+        and lower(btrim(previous.city #>> '{appleId,email}')) = lower(btrim(entry.city #>> '{appleId,email}'))
+    );
+  if added_emails is not null then
+    perform pg_advisory_xact_lock(71289, 2);
+    if exists (
+      select 1 from traffik_private.soft_profile_subscription_emails where lower(btrim(email)) = any (added_emails)
+    ) then
+      raise exception 'Subscription email is already in use' using errcode = '23505';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function traffik_private.check_manual_subscription_email() from public, anon, authenticated;
+drop trigger if exists check_manual_subscription_email on public.anketas;
+create trigger check_manual_subscription_email before insert or update of cities on public.anketas
+for each row execute function traffik_private.check_manual_subscription_email();
+
+create or replace function traffik_private.require_soft_editor_key(p_editor_key text)
 returns void
 language plpgsql
 set search_path = ''
@@ -108,6 +191,19 @@ begin
     raise exception 'Invalid Premium editor key' using errcode = '42501';
   end if;
 
+end;
+$$;
+revoke all on function traffik_private.require_soft_editor_key(text) from public, anon, authenticated;
+
+create or replace function traffik_private.require_soft_profile_editor(
+  p_worker_id text, p_profile_id text, p_editor_key text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform traffik_private.require_soft_editor_key(p_editor_key);
   if not exists (
     select 1
     from public.soft_profile_snapshots as snapshot
@@ -120,6 +216,32 @@ end;
 $$;
 
 revoke all on function traffik_private.require_soft_profile_editor(text, text, text) from public, anon, authenticated;
+
+create or replace function public.get_soft_profile_cards(p_worker_id text, p_editor_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform traffik_private.require_soft_editor_key(p_editor_key);
+  return jsonb_build_object(
+    'cards', coalesce((select jsonb_object_agg(entry.profile ->> 'id', jsonb_build_object(
+      'login', credentials.login, 'password', credentials.password, 'email', subscriptions.email
+    )) from public.soft_profile_snapshots snapshot
+    cross join lateral jsonb_array_elements(snapshot.profiles) as entry(profile)
+    left join traffik_private.soft_profile_credentials credentials
+      on credentials.worker_id = snapshot.worker_id and credentials.profile_id = (entry.profile ->> 'id')
+    left join traffik_private.soft_profile_subscription_emails subscriptions
+      on subscriptions.worker_id = snapshot.worker_id and subscriptions.profile_id = (entry.profile ->> 'id')
+    where snapshot.worker_id = p_worker_id), '{}'::jsonb),
+    'occupied_emails', (select coalesce(jsonb_agg(distinct lower(btrim(email))), '[]'::jsonb)
+      from traffik_private.soft_profile_subscription_emails)
+  );
+end;
+$$;
+revoke all on function public.get_soft_profile_cards(text, text) from public, anon, authenticated;
+grant execute on function public.get_soft_profile_cards(text, text) to anon, authenticated;
 
 create or replace function public.set_soft_profile_premium(
   p_worker_id text, p_profile_id text, p_marked boolean, p_editor_key text
@@ -183,6 +305,18 @@ begin
   if clean_email is null or length(clean_email) > 254
     or clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'Invalid email address' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(71289, 2);
+  if exists (
+    select 1 from traffik_private.soft_profile_subscription_emails
+    where lower(btrim(email)) = lower(clean_email) and (worker_id, profile_id) <> (p_worker_id, p_profile_id)
+  ) or exists (
+    select 1 from public.anketas as anketa
+    cross join lateral jsonb_array_elements(coalesce(anketa.cities, '[]'::jsonb)) as entry(city)
+    where lower(btrim(entry.city #>> '{appleId,email}')) = lower(clean_email)
+  ) then
+    raise exception 'Subscription email is already in use' using errcode = '23505';
   end if;
 
   insert into public.soft_profile_premium (worker_id, profile_id, subscription_linked)

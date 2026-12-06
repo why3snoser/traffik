@@ -704,12 +704,22 @@ export const useStore = create<AppState>()((set, get) => ({
 
   // ── Apple ID for premium ───────────────────────────────────────────────
   setAppleIdForCity: async (anketaId, cityId, appleId) => {
-    const anketa = get().anketas.find(a => a.id === anketaId)
-    if (!anketa) return
-    const updatedCities = anketa.cities.map(c =>
+    const { data: row, error: readError } = await supabase.from('anketas').select('cities, updated_at')
+      .eq('id', anketaId).single().overrideTypes<Pick<AnketaCitiesRow, 'cities' | 'updated_at'>, { merge: false }>()
+    if (readError) throw readError
+    const cities = row.cities ?? []
+    if (!cities.some(city => city.id === cityId && !city.appleId)) throw new Error('City is no longer available')
+    const updatedCities = cities.map(c =>
       c.id === cityId ? { ...c, appleId } : c
     )
-    await get().updateAnketa(anketaId, { cities: updatedCities })
+    const updatedAt = new Date().toISOString()
+    const query = supabase.from('anketas').update({ cities: updatedCities, updated_at: updatedAt }).eq('id', anketaId)
+    if (row.updated_at === null) query.is('updated_at', null)
+    else query.eq('updated_at', row.updated_at)
+    const { data, error } = await query.select('id').maybeSingle()
+    if (error) throw error
+    if (!data) throw new Error('Profile changed while attaching the subscription')
+    set(state => ({ anketas: state.anketas.map(a => a.id === anketaId ? { ...a, cities: updatedCities, updatedAt } : a) }))
   },
 
   removeAppleIdFromCity: async (anketaId, cityId) => {

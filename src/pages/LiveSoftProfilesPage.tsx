@@ -10,7 +10,7 @@ import { useT } from '@/i18n'
 function LiveSoftProfilesList({ workerId }: { workerId: string }) {
   const t = useT()
   const worker = useStore(state => state.workers.find(item => item.id === workerId))
-  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, subscription } = useLiveSoftProfiles(workerId)
+  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, subscription } = useLiveSoftProfiles(workerId, true)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const workerPath = `/workers/${encodeURIComponent(workerId)}`
   const message = status === 'loading' ? t('soft_profiles_loading')
@@ -38,7 +38,7 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
             {profiles.map(profile => (
               <LiveSoftLocationCard key={profile.id} profile={profile} layout={layout}
                 premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
-                subscriptionLinked={subscriptions.has(profile.id)} subscription={subscription} />
+                subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} subscription={subscription} />
             ))}
           </AnketaLocations>
         </div>

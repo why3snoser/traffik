@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Gift, LayoutGrid, LayoutList, Link2, MapPin } from 'lucide-react'
+import { Gift, LayoutGrid, LayoutList, Link2, MapPin, type LucideIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 
 export const ANKETA_DETAIL_COLUMN = 'w-full max-w-[44rem]'
@@ -114,6 +114,42 @@ export function AnketaAddSubscription({ layout, onClick }: { layout: LocationLay
     <button type="button" onClick={onClick}
       className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light ${layout === 'grid' ? 'lg:min-h-10' : ''}`}>
       <Gift size={14} aria-hidden="true" />{t('subscription_add')}
+    </button>
+  )
+}
+
+export type CopyStatus = 'copied' | 'failed'
+
+export function LocationCopyRow({ label, value, icon: Icon, status, onCopy, truncate, compact }: {
+  label: string
+  value: string
+  icon: LucideIcon
+  status?: CopyStatus
+  onCopy: (value: string) => void
+  truncate?: boolean
+  compact?: boolean
+}) {
+  const t = useT()
+  const feedback = status === 'copied' ? t('locations_copied') : status === 'failed' ? t('locations_copy_failed') : t('locations_copy')
+
+  return (
+    <button
+      type="button"
+      aria-label={`${t('locations_copy')} ${label}`}
+      onClick={() => onCopy(value)}
+      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-bg/60 px-2.5 text-left transition-colors hover:border-accent/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:gap-3 sm:px-3 ${compact ? 'min-h-[3.25rem] py-1.5 sm:min-h-12' : 'min-h-14 py-2'}`}
+    >
+      <Icon size={15} className="text-text-muted" aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="block text-[11px] font-medium text-text-muted">{label}</span>
+        <span className={`block font-mono text-base text-text sm:text-sm ${truncate ? 'truncate' : '[overflow-wrap:anywhere]'}`}>{value}</span>
+      </span>
+      <span
+        aria-live="polite"
+        className={`rounded-md bg-accent/[0.07] px-1.5 py-1 text-[11px] font-medium ${status === 'copied' ? 'text-success' : status === 'failed' ? 'text-danger' : 'text-accent-light'}`}
+      >
+        {feedback}
+      </span>
     </button>
   )
 }
