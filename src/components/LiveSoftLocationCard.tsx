@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { AtSign, Key, Phone } from 'lucide-react'
+import { AtSign, Key, Loader2, Phone, Unlink } from 'lucide-react'
 import { AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaSubscriptionHeader, AnketaSubscriptionPanel, LocationCopyRow, type CopyStatus, type LocationLayout } from '@/components/AnketaLocations'
 import { BottomSheet } from '@/components/BottomSheet'
 import { SubscriptionAccountRow } from '@/components/SubscriptionAccountRow'
@@ -21,6 +21,8 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   const anketas = useStore(state => state.anketas)
   const [subscriptionOpen, setSubscriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [unlinking, setUnlinking] = useState(false)
+  const [unlinkFailed, setUnlinkFailed] = useState(false)
   const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
   const copyTimer = useRef<number>()
@@ -48,6 +50,21 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   function closeEditor() {
     setSubscriptionOpen(false)
     setFailure(null)
+    setUnlinkFailed(false)
+  }
+
+  async function unlinkAll() {
+    if (busy || unlinking || !window.confirm(t('subscription_unlink_all_confirm'))) return
+    setUnlinking(true)
+    setUnlinkFailed(false)
+    try {
+      const error = await subscription.unlinkAllSubscriptions()
+      if (error) setUnlinkFailed(true)
+    } catch {
+      setUnlinkFailed(true)
+    } finally {
+      setUnlinking(false)
+    }
   }
 
   async function save(action: 'attach' | 'mark' | 'remove', email = '') {
@@ -103,18 +120,24 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
         {!subscriptionLinked && <AnketaAddSubscription layout={layout} onClick={() => setSubscriptionOpen(true)} disabled={!privateCards || !premiumReady} />}
       </AnketaSubscriptionPanel>
 
-      {subscriptionOpen && <BottomSheet open onClose={() => { if (!busy) closeEditor() }} title={t('subscription_accounts')}>
+      {subscriptionOpen && <BottomSheet open onClose={() => { if (!busy && !unlinking) closeEditor() }} title={t('subscription_accounts')}>
         {privateCards ? (
           <div className="grid gap-2">
+            <button type="button" onClick={() => void unlinkAll()} disabled={busy || unlinking}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:opacity-50">
+              {unlinking ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Unlink size={13} aria-hidden="true" />}
+              {t(unlinking ? 'subscription_unlinking_all' : 'subscription_unlink_all')}
+            </button>
+            {unlinkFailed && <p role="alert" className="text-xs text-danger">{t('subscription_unlink_all_failed')}</p>}
             {!appleIds?.length && <p className="text-sm text-text-muted">{t('apple_empty')}</p>}
             {appleIds?.map(appleId => {
               const email = appleId.email.trim().toLowerCase()
               const inUse = occupied.has(email)
               return <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={inUse}
-                canConnect={!busy && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
+                canConnect={!busy && !unlinking && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
                 copy={copy} onConnect={account => void save('attach', account.email)} />
             })}
-            <button type="button" disabled={busy} onClick={() => void save(premiumMarked ? 'remove' : 'mark')} className="workspace-button">
+            <button type="button" disabled={busy || unlinking} onClick={() => void save(premiumMarked ? 'remove' : 'mark')} className="workspace-button">
               {t(premiumMarked ? 'subscription_remove' : 'soft_premium_add')}
             </button>
           </div>

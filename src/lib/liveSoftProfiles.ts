@@ -141,11 +141,28 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
     return error
   }
 
+  async function unlinkAllSubscriptions() {
+    const { error } = await supabase.rpc('unlink_all_soft_profile_subscriptions')
+    if (!error) {
+      setPrivateResult(previous => previous?.cards ? {
+        ...previous,
+        cards: {
+          ...previous.cards,
+          occupied_emails: [],
+          cards: Object.fromEntries(Object.entries(previous.cards.cards).map(([id, card]) => [id, { ...card, email: null }])),
+        },
+      } : previous)
+      setSnapshot(previous => ({ ...previous, subscriptions: new Set<string>() }))
+      setRevision(value => value + 1)
+    }
+    return error
+  }
+
   return {
     ...snapshot,
     premiumReady: snapshot.premiumIssue === null,
     privateCards: privateState?.cards ?? null,
     access: { issue: privateState?.issue ?? null },
-    subscription: { setSubscription, setPremium },
+    subscription: { setSubscription, setPremium, unlinkAllSubscriptions },
   }
 }

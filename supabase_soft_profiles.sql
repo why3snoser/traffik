@@ -348,6 +348,24 @@ grant execute on function public.get_soft_profile_subscription(text, text, text)
 revoke all on function public.set_soft_profile_subscription(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.set_soft_profile_subscription(text, text, text, text) to anon, authenticated;
 
+-- Disconnect every email attached to synced soft profiles, leaving Premium marks intact.
+-- This is intentionally callable without sign-in, like the other soft subscription edits.
+create or replace function public.unlink_all_soft_profile_subscriptions()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform pg_advisory_xact_lock(71289, 2);
+  delete from traffik_private.soft_profile_subscription_emails;
+  update public.soft_profile_premium set subscription_linked = false
+    where subscription_linked = true;
+end;
+$$;
+revoke all on function public.unlink_all_soft_profile_subscriptions() from public, anon, authenticated;
+grant execute on function public.unlink_all_soft_profile_subscriptions() to anon, authenticated;
+
 notify pgrst, 'reload schema';
 commit;
 
