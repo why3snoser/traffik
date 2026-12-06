@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
-type SoftProfile = {
+export type SoftProfile = {
   id: string
   name: string
   city: string | null

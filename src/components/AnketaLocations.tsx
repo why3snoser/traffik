@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LayoutGrid, LayoutList, MapPin } from 'lucide-react'
+import { LayoutGrid, LayoutList, Link2, MapPin } from 'lucide-react'
 import { useT } from '@/i18n'
 
 export const ANKETA_DETAIL_COLUMN = 'w-full max-w-[44rem]'
@@ -69,5 +69,18 @@ export function AnketaLocationCard({ city, layout, statusIcon, onCityClick, chil
         {children}
       </div>
     </article>
+  )
+}
+
+export function AnketaLinkedData({ children }: { children: ReactNode }) {
+  const t = useT()
+  return (
+    <section className="min-w-0 rounded-2xl border border-border bg-text/5 p-2.5 sm:p-3">
+      <h4 className="mb-2 flex items-center gap-2 px-0.5 text-xs font-semibold text-text">
+        <Link2 size={14} className="text-text-muted" aria-hidden="true" />
+        {t('locations_linked_data')}
+      </h4>
+      {children}
+    </section>
   )
 }

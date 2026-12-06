@@ -1,15 +1,17 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, User } from 'lucide-react'
-import { AnketaListCard } from '@/components/AnketaListCard'
+import { ANKETA_DETAIL_COLUMN, AnketaLocations, type LocationLayout } from '@/components/AnketaLocations'
+import { LiveSoftLocationCard } from '@/components/LiveSoftLocationCard'
 import { useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
 import { useStore } from '@/store'
 import { useT } from '@/i18n'
 
 function LiveSoftProfilesList({ workerId }: { workerId: string }) {
   const t = useT()
-  const navigate = useNavigate()
   const worker = useStore(state => state.workers.find(item => item.id === workerId))
-  const { profiles, status, marked } = useLiveSoftProfiles(workerId)
+  const { profiles, status, premiumReady, marked, setPremium } = useLiveSoftProfiles(workerId)
+  const [layout, setLayout] = useState<LocationLayout>('list')
   const workerPath = `/workers/${encodeURIComponent(workerId)}`
   const message = status === 'loading' ? t('soft_profiles_loading')
     : status === 'unlinked' ? t('soft_profiles_unlinked')
@@ -17,8 +19,8 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
     : t('no_profiles')
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6 md:px-8 md:pb-8">
-      <header className="mb-5">
+    <div className="w-full pb-28 md:px-8 md:pb-8">
+      <header className={`mx-auto mb-5 px-4 pt-6 md:px-0 ${ANKETA_DETAIL_COLUMN}`}>
         <Link to={workerPath} aria-label={worker?.name || t('nav_workers')}
           className="mb-5 flex size-9 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:border-accent/40 hover:text-text">
           <ArrowLeft size={18} aria-hidden="true" />
@@ -28,12 +30,14 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
       </header>
 
       {profiles.length > 0 ? (
-        <div className="stagger flex flex-col gap-2">
-          {profiles.map(profile => (
-            <AnketaListCard key={profile.id} name={profile.name} cityCount={profile.city ? 1 : 0}
-              caption={profile.city} premium={profile.premium || marked.has(profile.id)}
-              onOpen={() => navigate(`${workerPath}/live/${encodeURIComponent(profile.id)}`)} />
-          ))}
+        <div className="flex flex-col items-center gap-4 px-4 md:px-0">
+          {!premiumReady && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">{t('soft_premium_unavailable')}</p>}
+          <AnketaLocations layout={layout} onLayoutChange={setLayout}>
+            {profiles.map(profile => (
+              <LiveSoftLocationCard key={profile.id} profile={profile} layout={layout}
+                premiumReady={premiumReady} premiumMarked={marked.has(profile.id)} setPremium={setPremium} />
+            ))}
+          </AnketaLocations>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-3 py-12 text-text-muted" role="status">

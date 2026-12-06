@@ -1,12 +1,11 @@
 import { ChevronRight } from 'lucide-react'
 import { useT } from '@/i18n'
 
-export function AnketaListCard({ name, age, cityCount, caption, premium, onOpen }: {
+export function AnketaListCard({ name, age, cityCount, caption, onOpen }: {
   name: string
   age?: number | null
   cityCount: number
   caption?: string | null
-  premium?: boolean
   onOpen: () => void
 }) {
   const t = useT()
@@ -23,7 +22,6 @@ export function AnketaListCard({ name, age, cityCount, caption, premium, onOpen 
           {caption && ` · ${caption}`}
         </p>
       </div>
-      {premium && <span className="shrink-0 rounded-full bg-accent-glow px-2 py-1 text-xs font-medium text-accent">Premium</span>}
       <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
     </button>
   )

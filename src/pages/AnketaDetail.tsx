@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useMemo } from 'react'
 import { useT } from '@/i18n'
 import PhotoLightbox from '@/components/PhotoLightbox'
 import { BottomSheet } from '@/components/BottomSheet'
-import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaLocationCard, AnketaLocations } from '@/components/AnketaLocations'
+import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaLinkedData, AnketaLocationCard, AnketaLocations } from '@/components/AnketaLocations'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
 
 type CopyStatus = 'copied' | 'failed'
@@ -288,11 +288,7 @@ export default function AnketaDetail() {
                 return (
                   <AnketaLocationCard key={city.id} city={city.city} layout={locationLayout}
                     statusIcon={statusIcon} onCityClick={() => copy(city.city, `city-${city.id}`)}>
-                      <section className="min-w-0 rounded-2xl border border-border bg-text/5 p-2.5 sm:p-3">
-                        <h4 className="mb-2 flex items-center gap-2 px-0.5 text-xs font-semibold text-text">
-                          <Link2 size={14} className="text-text-muted" aria-hidden="true" />
-                          {t('locations_linked_data')}
-                        </h4>
+                      <AnketaLinkedData>
                         {vk ? (
                           <>
                             <div className="grid gap-2">
@@ -361,7 +357,7 @@ export default function AnketaDetail() {
                             </button>
                           </div>
                         )}
-                      </section>
+                      </AnketaLinkedData>
 
                       <section className={`min-w-0 rounded-2xl border border-accent/15 bg-accent/[0.035] p-2.5 ${isLocationGrid ? 'lg:mt-auto' : ''}`}>
                         {appleId ? (
