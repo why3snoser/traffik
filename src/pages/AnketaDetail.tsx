@@ -1,15 +1,15 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, MapPin, LayoutList, LayoutGrid, Check, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, MapPin, Check, type LucideIcon } from 'lucide-react'
 import { useStore } from '@/store'
 import { AppleIdEntry } from '@/types'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useT } from '@/i18n'
 import PhotoLightbox from '@/components/PhotoLightbox'
 import { BottomSheet } from '@/components/BottomSheet'
+import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaLocations } from '@/components/AnketaLocations'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
 
 type CopyStatus = 'copied' | 'failed'
-const DETAIL_COLUMN = 'w-full max-w-[44rem]'
 
 function LocationCopyRow({ label, value, icon: Icon, status, onCopy, truncate, compact }: {
   label: string
@@ -279,31 +279,7 @@ export default function AnketaDetail() {
 
         {/* Cities */}
         {anketa.cities.length > 0 && (
-          <section className={`${DETAIL_COLUMN} ${isLocationGrid ? 'lg:max-w-none' : ''}`}>
-            <div className="mb-3 flex items-center justify-between gap-3 px-1">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">{t('cities_header')}</h3>
-              <div role="group" aria-label={t('cities_header')} className="hidden items-center gap-1 rounded-xl border border-border bg-card p-1 lg:inline-flex">
-                <button
-                  type="button"
-                  aria-pressed={locationLayout === 'list'}
-                  onClick={() => setLocationLayout('list')}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${locationLayout === 'list' ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
-                >
-                  <LayoutList size={14} aria-hidden="true" />
-                  {t('locations_list')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isLocationGrid}
-                  onClick={() => setLocationLayout('grid')}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${isLocationGrid ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
-                >
-                  <LayoutGrid size={14} aria-hidden="true" />
-                  {t('locations_grid')}
-                </button>
-              </div>
-            </div>
-            <div className={`grid gap-3 ${isLocationGrid ? 'lg:auto-rows-fr lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
+          <AnketaLocations layout={locationLayout} onLayoutChange={setLocationLayout}>
               {anketa.cities.map(city => {
                 const { vk, appleId } = city
                 const blocked = city.status === 'blocked'
@@ -476,8 +452,7 @@ export default function AnketaDetail() {
                   </article>
                 )
               })}
-            </div>
-          </section>
+          </AnketaLocations>
         )}
 
         {/* Birth dates */}
