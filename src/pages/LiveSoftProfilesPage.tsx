@@ -10,7 +10,7 @@ import { useT } from '@/i18n'
 function LiveSoftProfilesList({ workerId }: { workerId: string }) {
   const t = useT()
   const worker = useStore(state => state.workers.find(item => item.id === workerId))
-  const { profiles, status, premiumReady, marked, setPremium } = useLiveSoftProfiles(workerId)
+  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, subscription } = useLiveSoftProfiles(workerId)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const workerPath = `/workers/${encodeURIComponent(workerId)}`
   const message = status === 'loading' ? t('soft_profiles_loading')
@@ -31,11 +31,14 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
 
       {profiles.length > 0 ? (
         <div className="flex flex-col items-center gap-4 px-4 md:px-0">
-          {!premiumReady && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">{t('soft_premium_unavailable')}</p>}
+          {premiumIssue && premiumIssue !== 'loading' && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">
+            {t(premiumIssue === 'setup' ? 'soft_premium_setup' : 'soft_premium_unavailable')}
+          </p>}
           <AnketaLocations layout={layout} onLayoutChange={setLayout}>
             {profiles.map(profile => (
               <LiveSoftLocationCard key={profile.id} profile={profile} layout={layout}
-                premiumReady={premiumReady} premiumMarked={marked.has(profile.id)} setPremium={setPremium} />
+                premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
+                subscriptionLinked={subscriptions.has(profile.id)} subscription={subscription} />
             ))}
           </AnketaLocations>
         </div>

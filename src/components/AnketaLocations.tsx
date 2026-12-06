@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LayoutGrid, LayoutList, Link2, MapPin } from 'lucide-react'
+import { Gift, LayoutGrid, LayoutList, Link2, MapPin } from 'lucide-react'
 import { useT } from '@/i18n'
 
 export const ANKETA_DETAIL_COLUMN = 'w-full max-w-[44rem]'
@@ -82,5 +82,38 @@ export function AnketaLinkedData({ children }: { children: ReactNode }) {
       </h4>
       {children}
     </section>
+  )
+}
+
+export function AnketaSubscriptionPanel({ layout, children }: { layout: LocationLayout; children: ReactNode }) {
+  return (
+    <section className={`min-w-0 rounded-2xl border border-accent/15 bg-accent/[0.035] p-2.5 ${layout === 'grid' ? 'lg:mt-auto' : ''}`}>
+      {children}
+    </section>
+  )
+}
+
+export function AnketaSubscriptionHeader({ title, onOpen }: { title: string; onOpen?: () => void }) {
+  const t = useT()
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
+      <h4 className="flex items-center gap-2 px-0.5 text-xs font-semibold text-accent-light">
+        <Gift size={14} aria-hidden="true" />{title}
+      </h4>
+      {onOpen && <button type="button" onClick={onOpen}
+        className="min-h-10 rounded-lg px-2 text-xs font-medium text-text-muted hover:text-accent-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+        {t('subscription_accounts')}
+      </button>}
+    </div>
+  )
+}
+
+export function AnketaAddSubscription({ layout, onClick }: { layout: LocationLayout; onClick: () => void }) {
+  const t = useT()
+  return (
+    <button type="button" onClick={onClick}
+      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light ${layout === 'grid' ? 'lg:min-h-10' : ''}`}>
+      <Gift size={14} aria-hidden="true" />{t('subscription_add')}
+    </button>
   )
 }

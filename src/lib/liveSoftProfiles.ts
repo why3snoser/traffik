@@ -6,14 +6,16 @@ export type SoftProfile = {
   name: string
   city: string | null
   preset_number?: number | null
+  vk_linked?: boolean | null
   premium: boolean
 }
 
 type Snapshot = {
   profiles: SoftProfile[]
   status: 'loading' | 'ready' | 'unlinked' | 'unavailable'
-  premiumReady: boolean
+  premiumIssue: 'loading' | 'setup' | 'unavailable' | null
   marked: Set<string>
+  subscriptions: Set<string>
 }
 
 function isSoftProfile(value: unknown): value is SoftProfile {
@@ -24,7 +26,9 @@ function isSoftProfile(value: unknown): value is SoftProfile {
 }
 
 export function useLiveSoftProfiles(workerId: string) {
-  const [snapshot, setSnapshot] = useState<Snapshot>({ profiles: [], status: 'loading', premiumReady: false, marked: new Set() })
+  const [snapshot, setSnapshot] = useState<Snapshot>({
+    profiles: [], status: 'loading', premiumIssue: 'loading', marked: new Set(), subscriptions: new Set(),
+  })
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
@@ -35,17 +39,20 @@ export function useLiveSoftProfiles(workerId: string) {
       const [{ data, error }, marks] = await Promise.all([
         supabase.from('soft_profile_snapshots').select('profiles').eq('worker_id', workerId)
           .abortSignal(controller.signal).maybeSingle(),
-        supabase.from('soft_profile_premium').select('profile_id').eq('worker_id', workerId)
+        supabase.from('soft_profile_premium').select('profile_id,subscription_linked').eq('worker_id', workerId)
           .abortSignal(controller.signal),
       ])
       if (controller.signal.aborted) return
 
       const missing = error?.code === '42P01' || error?.code === 'PGRST205'
+      const premiumCode = marks.error?.code
+      const setupRequired = premiumCode === '42P01' || premiumCode === 'PGRST205' || premiumCode === '42703' || premiumCode === 'PGRST204'
       setSnapshot(previous => ({
         profiles: error ? previous.profiles : Array.isArray(data?.profiles) ? data.profiles.filter(isSoftProfile) : [],
         status: error ? (missing ? 'unlinked' : 'unavailable') : data ? 'ready' : 'unlinked',
-        premiumReady: !marks.error,
+        premiumIssue: marks.error ? (setupRequired ? 'setup' : 'unavailable') : null,
         marked: marks.error ? previous.marked : new Set(marks.data?.map(row => row.profile_id) ?? []),
+        subscriptions: marks.error ? previous.subscriptions : new Set(marks.data?.filter(row => row.subscription_linked).map(row => row.profile_id) ?? []),
       }))
       timer = window.setTimeout(load, 15_000)
     }
@@ -57,20 +64,40 @@ export function useLiveSoftProfiles(workerId: string) {
     }
   }, [workerId, revision])
 
+  function updateMark(profileId: string, marked: boolean, linked?: boolean) {
+    setSnapshot(previous => {
+      const next = new Set(previous.marked)
+      const subscriptions = new Set(previous.subscriptions)
+      if (marked) next.add(profileId)
+      else next.delete(profileId)
+      if (linked) subscriptions.add(profileId)
+      else if (!marked) subscriptions.delete(profileId)
+      return { ...previous, marked: next, subscriptions }
+    })
+    setRevision(value => value + 1)
+  }
+
   async function setPremium(profileId: string, marked: boolean, editorKey: string) {
     const { error } = await supabase.rpc('set_soft_profile_premium', {
       p_worker_id: workerId, p_profile_id: profileId, p_marked: marked, p_editor_key: editorKey,
     })
-    if (error) return error
-    setSnapshot(previous => {
-      const next = new Set(previous.marked)
-      if (marked) next.add(profileId)
-      else next.delete(profileId)
-      return { ...previous, marked: next }
-    })
-    setRevision(value => value + 1)
-    return null
+    if (!error) updateMark(profileId, marked)
+    return error
   }
 
-  return { ...snapshot, setPremium }
+  function getSubscription(profileId: string, editorKey: string) {
+    return supabase.rpc('get_soft_profile_subscription', {
+      p_worker_id: workerId, p_profile_id: profileId, p_editor_key: editorKey,
+    })
+  }
+
+  async function setSubscription(profileId: string, editorKey: string, email: string) {
+    const { error } = await supabase.rpc('set_soft_profile_subscription', {
+      p_worker_id: workerId, p_profile_id: profileId, p_editor_key: editorKey, p_email: email,
+    })
+    if (!error) updateMark(profileId, true, true)
+    return error
+  }
+
+  return { ...snapshot, premiumReady: snapshot.premiumIssue === null, subscription: { getSubscription, setSubscription, setPremium } }
 }

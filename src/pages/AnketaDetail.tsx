@@ -1,12 +1,12 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Gift, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, Check, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, ArrowRight, Copy, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, Check, type LucideIcon } from 'lucide-react'
 import { useStore } from '@/store'
 import { AppleIdEntry } from '@/types'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useT } from '@/i18n'
 import PhotoLightbox from '@/components/PhotoLightbox'
 import { BottomSheet } from '@/components/BottomSheet'
-import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaLinkedData, AnketaLocationCard, AnketaLocations } from '@/components/AnketaLocations'
+import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaLocations, AnketaSubscriptionHeader, AnketaSubscriptionPanel } from '@/components/AnketaLocations'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
 
 type CopyStatus = 'copied' | 'failed'
@@ -209,7 +209,6 @@ export default function AnketaDetail() {
   }
 
   const citiesWithVk = anketa.cities.filter(c => c.vk).length
-  const isLocationGrid = locationLayout === 'grid'
 
   return (
     <div className="w-full pb-28 md:px-8 md:pb-8">
@@ -359,22 +358,10 @@ export default function AnketaDetail() {
                         )}
                       </AnketaLinkedData>
 
-                      <section className={`min-w-0 rounded-2xl border border-accent/15 bg-accent/[0.035] p-2.5 ${isLocationGrid ? 'lg:mt-auto' : ''}`}>
+                      <AnketaSubscriptionPanel layout={locationLayout}>
                         {appleId ? (
                           <>
-                            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
-                              <h4 className="flex items-center gap-2 px-0.5 text-xs font-semibold text-accent-light">
-                                <Gift size={14} aria-hidden="true" />
-                                {t('subscription_attached')}
-                              </h4>
-                              <button
-                                type="button"
-                                onClick={() => openPremiumAccounts(city.id)}
-                                className="min-h-10 rounded-lg px-2 text-xs font-medium text-text-muted hover:text-accent-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-                              >
-                                {t('subscription_accounts')}
-                              </button>
-                            </div>
+                            <AnketaSubscriptionHeader title={t('subscription_attached')} onOpen={() => openPremiumAccounts(city.id)} />
                             <div className="grid gap-1.5">
                               <LocationCopyRow
                                 label="Email" value={appleId.email} icon={Mail} compact
@@ -413,16 +400,9 @@ export default function AnketaDetail() {
                             </div>
                           </>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => openPremiumAccounts(city.id)}
-                            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium text-accent-light ${isLocationGrid ? 'lg:min-h-10' : ''}`}
-                          >
-                            <Gift size={14} aria-hidden="true" />
-                            {t('subscription_add')}
-                          </button>
+                          <AnketaAddSubscription layout={locationLayout} onClick={() => openPremiumAccounts(city.id)} />
                         )}
-                      </section>
+                      </AnketaSubscriptionPanel>
                   </AnketaLocationCard>
                 )
               })}

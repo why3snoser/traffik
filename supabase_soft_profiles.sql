@@ -53,9 +53,10 @@ begin
       'name', left(profile.name, 160),
       'city', left(profile.city, 120),
       'preset_number', profile.preset_number,
+      'vk_linked', profile.vk_linked,
       'premium', coalesce(profile.premium, false)
     ) order by profile.name, profile.id)
-    from jsonb_to_recordset(snapshot.profiles) as profile(id text, name text, city text, preset_number integer, premium boolean)
+    from jsonb_to_recordset(snapshot.profiles) as profile(id text, name text, city text, preset_number integer, vk_linked boolean, premium boolean)
     where profile.id is not null and profile.name is not null
   ), '[]'::jsonb)
   from jsonb_to_recordset(p_snapshots) as snapshot(worker_id text, profiles jsonb)
@@ -74,6 +75,7 @@ create table if not exists public.soft_profile_premium (
   profile_id text not null check (profile_id ~ '^[0-9a-f]{64}$'),
   primary key (worker_id, profile_id)
 );
+alter table public.soft_profile_premium add column if not exists subscription_linked boolean not null default false;
 alter table public.soft_profile_premium enable row level security;
 revoke all on table public.soft_profile_premium from public, anon, authenticated;
 grant select on table public.soft_profile_premium to anon, authenticated;
@@ -81,12 +83,21 @@ drop policy if exists soft_profile_premium_read on public.soft_profile_premium;
 create policy soft_profile_premium_read on public.soft_profile_premium
   for select to anon, authenticated using (true);
 
-create or replace function public.set_soft_profile_premium(
-  p_worker_id text, p_profile_id text, p_marked boolean, p_editor_key text
+create table if not exists traffik_private.soft_profile_subscription_emails (
+  worker_id text not null,
+  profile_id text not null,
+  email text not null,
+  primary key (worker_id, profile_id),
+  foreign key (worker_id, profile_id) references public.soft_profile_premium(worker_id, profile_id) on delete cascade
+);
+revoke all on table traffik_private.soft_profile_subscription_emails from public, anon, authenticated;
+alter table traffik_private.soft_profile_subscription_emails enable row level security;
+
+create or replace function traffik_private.require_soft_profile_editor(
+  p_worker_id text, p_profile_id text, p_editor_key text
 )
 returns void
 language plpgsql
-security definer
 set search_path = ''
 as $$
 begin
@@ -97,13 +108,31 @@ begin
     raise exception 'Invalid Premium editor key' using errcode = '42501';
   end if;
 
-  if p_marked is null or not exists (
+  if not exists (
     select 1
     from public.soft_profile_snapshots as snapshot
     cross join lateral jsonb_array_elements(snapshot.profiles) as entry(profile)
     where snapshot.worker_id = p_worker_id and entry.profile ->> 'id' = p_profile_id
   ) then
     raise exception 'Unknown synced profile' using errcode = '22023';
+  end if;
+end;
+$$;
+
+revoke all on function traffik_private.require_soft_profile_editor(text, text, text) from public, anon, authenticated;
+
+create or replace function public.set_soft_profile_premium(
+  p_worker_id text, p_profile_id text, p_marked boolean, p_editor_key text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform traffik_private.require_soft_profile_editor(p_worker_id, p_profile_id, p_editor_key);
+  if p_marked is null then
+    raise exception 'Missing Premium mark' using errcode = '22023';
   end if;
 
   if p_marked then
@@ -120,6 +149,58 @@ $$;
 revoke all on function public.set_soft_profile_premium(text, text, boolean, text) from public, anon, authenticated;
 grant execute on function public.set_soft_profile_premium(text, text, boolean, text) to anon, authenticated;
 
+create or replace function public.get_soft_profile_subscription(
+  p_worker_id text, p_profile_id text, p_editor_key text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  stored_email text;
+begin
+  perform traffik_private.require_soft_profile_editor(p_worker_id, p_profile_id, p_editor_key);
+  select email into stored_email
+  from traffik_private.soft_profile_subscription_emails
+  where worker_id = p_worker_id and profile_id = p_profile_id;
+  return stored_email;
+end;
+$$;
+
+create or replace function public.set_soft_profile_subscription(
+  p_worker_id text, p_profile_id text, p_editor_key text, p_email text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  clean_email text := btrim(p_email);
+begin
+  perform traffik_private.require_soft_profile_editor(p_worker_id, p_profile_id, p_editor_key);
+  if clean_email is null or length(clean_email) > 254
+    or clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
+    raise exception 'Invalid email address' using errcode = '22023';
+  end if;
+
+  insert into public.soft_profile_premium (worker_id, profile_id, subscription_linked)
+  values (p_worker_id, p_profile_id, true)
+  on conflict (worker_id, profile_id) do update set subscription_linked = true;
+
+  insert into traffik_private.soft_profile_subscription_emails (worker_id, profile_id, email)
+  values (p_worker_id, p_profile_id, clean_email)
+  on conflict (worker_id, profile_id) do update set email = excluded.email;
+end;
+$$;
+
+revoke all on function public.get_soft_profile_subscription(text, text, text) from public, anon, authenticated;
+grant execute on function public.get_soft_profile_subscription(text, text, text) to anon, authenticated;
+revoke all on function public.set_soft_profile_subscription(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.set_soft_profile_subscription(text, text, text, text) to anon, authenticated;
+
+notify pgrst, 'reload schema';
 commit;
 
 with new_key as materialized (

@@ -8,7 +8,7 @@ import { useT } from '@/i18n'
 
 function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId: string }) {
   const t = useT()
-  const { profiles, status, premiumReady, marked, setPremium } = useLiveSoftProfiles(workerId)
+  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, subscription } = useLiveSoftProfiles(workerId)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const profile = profiles.find(candidate => candidate.id === profileId)
 
@@ -33,10 +33,13 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
 
       {profile && (
         <div className="flex flex-col items-center gap-4 px-4 md:px-0">
-          {!premiumReady && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">{t('soft_premium_unavailable')}</p>}
+          {premiumIssue && premiumIssue !== 'loading' && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">
+            {t(premiumIssue === 'setup' ? 'soft_premium_setup' : 'soft_premium_unavailable')}
+          </p>}
           <AnketaLocations layout={layout} onLayoutChange={setLayout}>
             <LiveSoftLocationCard profile={profile} layout={layout}
-              premiumReady={premiumReady} premiumMarked={marked.has(profile.id)} setPremium={setPremium} />
+              premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
+              subscriptionLinked={subscriptions.has(profile.id)} subscription={subscription} />
           </AnketaLocations>
         </div>
       )}
