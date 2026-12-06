@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 
 export type SoftProfile = {
@@ -43,23 +42,12 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
     profiles: [], status: 'loading', premiumIssue: 'loading', marked: new Set(), subscriptions: new Set(),
   })
   const [revision, setRevision] = useState(0)
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [privateResult, setPrivateResult] = useState<{
-    userId: string
+    workerId: string
     cards: PrivateCards | null
     issue: 'denied' | 'unavailable' | null
   } | null>(null)
-  const userId = session?.user.id
-  const privateState = privateResult?.userId === userId ? privateResult : null
-
-  useEffect(() => {
-    if (!loadPrivateCards) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      if (!nextSession) setPrivateResult(null)
-    })
-    return () => subscription.unsubscribe()
-  }, [loadPrivateCards])
+  const privateState = loadPrivateCards && privateResult?.workerId === workerId ? privateResult : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,12 +59,12 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
           .abortSignal(controller.signal).maybeSingle(),
         supabase.from('soft_profile_premium').select('profile_id,subscription_linked').eq('worker_id', workerId)
           .abortSignal(controller.signal),
-        userId ? getPrivateCards(workerId, controller.signal) : null,
+        loadPrivateCards ? getPrivateCards(workerId, controller.signal) : null,
       ])
       if (controller.signal.aborted) return
-      if (userId && cardsResult) {
+      if (loadPrivateCards && cardsResult) {
         setPrivateResult({
-          userId,
+          workerId,
           cards: cardsResult.data,
           issue: cardsResult.data ? null : cardsResult.error?.code === '42501' ? 'denied' : 'unavailable',
         })
@@ -100,7 +88,7 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [workerId, revision, userId])
+  }, [workerId, revision, loadPrivateCards])
 
   function updateMark(profileId: string, marked: boolean, linked?: boolean) {
     setSnapshot(previous => {
@@ -128,7 +116,7 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
 
   function updateEmail(profileId: string, email: string | null) {
     setPrivateResult(previous => {
-      if (!previous?.cards || previous.userId !== userId) return previous
+      if (!previous?.cards || previous.workerId !== workerId) return previous
       return {
         ...previous,
         cards: {
@@ -157,7 +145,7 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
     ...snapshot,
     premiumReady: snapshot.premiumIssue === null,
     privateCards: privateState?.cards ?? null,
-    access: { session, issue: privateState?.issue ?? null },
+    access: { issue: privateState?.issue ?? null },
     subscription: { setSubscription, setPremium },
   }
 }

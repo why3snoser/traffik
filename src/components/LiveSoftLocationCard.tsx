@@ -1,27 +1,17 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { AtSign, Key, Phone } from 'lucide-react'
-import { AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaSubscriptionHeader, AnketaSubscriptionPanel, LocationCopyRow, type CopyStatus, type LocationLayout } from '@/components/AnketaLocations'
-import { BottomSheet } from '@/components/BottomSheet'
-import { SubscriptionAccountRow } from '@/components/SubscriptionAccountRow'
+import { AnketaLinkedData, AnketaLocationCard, AnketaSubscriptionHeader, AnketaSubscriptionPanel, LocationCopyRow, type CopyStatus, type LocationLayout } from '@/components/AnketaLocations'
 import type { SoftProfile, useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
-import { useStore } from '@/store'
 import { useT } from '@/i18n'
 
-export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMarked, subscriptionLinked, privateCards, subscription }: {
+export function LiveSoftLocationCard({ profile, layout, premiumMarked, subscriptionLinked, privateCards }: {
   profile: SoftProfile
   layout: LocationLayout
-  premiumReady: boolean
   premiumMarked: boolean
   subscriptionLinked: boolean
   privateCards: ReturnType<typeof useLiveSoftProfiles>['privateCards']
-  subscription: ReturnType<typeof useLiveSoftProfiles>['subscription']
 }) {
   const t = useT()
-  const appleIds = useStore(state => state.profile.appleIds)
-  const anketas = useStore(state => state.anketas)
-  const [subscriptionOpen, setSubscriptionOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
   const copyTimer = useRef<number>()
   const copyRequest = useRef(0)
@@ -45,40 +35,7 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
     copyTimer.current = window.setTimeout(() => setCopyFeedback(null), 1600)
   }
 
-  function closeEditor() {
-    setSubscriptionOpen(false)
-    setFailure(null)
-  }
-
-  function focusAccess() {
-    document.getElementById('live-soft-access')?.focus()
-  }
-
-  async function save(action: 'attach' | 'mark' | 'remove', email = '') {
-    setBusy(true)
-    setFailure(null)
-    try {
-      const error = action === 'attach'
-        ? await subscription.setSubscription(profile.id, email)
-        : await subscription.setPremium(profile.id, action === 'mark')
-      if (error) setFailure(error.code === '42501' ? 'denied' : error.code === '23505' ? 'occupied' : 'save')
-      else closeEditor()
-    } catch {
-      setFailure('save')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const card = privateCards?.cards[profile.id]
-  const occupied = new Set(subscriptionOpen ? privateCards?.occupied_emails ?? [] : [])
-  if (subscriptionOpen && privateCards) {
-    for (const anketa of anketas) {
-      for (const city of anketa.cities) {
-        if (city.appleId?.email) occupied.add(city.appleId.email.trim().toLowerCase())
-      }
-    }
-  }
 
   const title = subscriptionLinked ? t('subscription_attached') : premiumMarked ? t('soft_premium_marked') : profile.premium ? 'Premium' : null
 
@@ -97,39 +54,14 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               status={copyFeedback?.key === 'password' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'password')} />}
             {!card?.login && !card?.password && <p className="px-0.5 text-xs text-text-muted">{t('soft_credentials_missing')}</p>}
           </div>
-        ) : <button type="button" className="px-0.5 text-xs text-accent-light hover:underline" onClick={focusAccess}>{t('soft_credentials_open')}</button>}
+        ) : <p className="px-0.5 text-xs text-text-muted">{t('soft_premium_unavailable')}</p>}
       </AnketaLinkedData>
 
       <AnketaSubscriptionPanel layout={layout}>
-        {title && <AnketaSubscriptionHeader title={title} onOpen={premiumReady && subscriptionLinked && privateCards ? () => setSubscriptionOpen(true) : undefined} />}
+        {title && <AnketaSubscriptionHeader title={title} />}
         {card?.email && <LocationCopyRow label="Email" value={card.email} icon={AtSign} compact
           status={copyFeedback?.key === 'subscription' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'subscription')} />}
-        {!subscriptionLinked && <AnketaAddSubscription layout={layout} onClick={() => {
-          if (privateCards && premiumReady) setSubscriptionOpen(true)
-          else focusAccess()
-        }} disabled={Boolean(privateCards) && !premiumReady} />}
       </AnketaSubscriptionPanel>
-
-      {subscriptionOpen && <BottomSheet open onClose={() => { if (!busy) closeEditor() }} title={t('subscription_accounts')}>
-        {privateCards ? (
-          <div className="grid gap-2">
-            {!appleIds?.length && <p className="text-sm text-text-muted">{t('apple_empty')}</p>}
-            {appleIds?.map(appleId => {
-              const email = appleId.email.trim().toLowerCase()
-              const inUse = occupied.has(email)
-              return <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={inUse}
-                canConnect={!busy && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
-                copy={copy} onConnect={account => void save('attach', account.email)} />
-            })}
-            <button type="button" disabled={busy} onClick={() => void save(premiumMarked ? 'remove' : 'mark')} className="workspace-button">
-              {t(premiumMarked ? 'subscription_remove' : 'soft_premium_add')}
-            </button>
-          </div>
-        ) : <p className="text-sm text-text-muted">{t('soft_access_required')}</p>}
-        {failure && <p className="mt-2 text-xs text-text-muted" role="status">
-          {t(failure === 'denied' ? 'soft_access_denied' : failure === 'occupied' ? 'apple_busy' : 'soft_premium_unavailable')}
-        </p>}
-      </BottomSheet>}
     </AnketaLocationCard>
   )
 }

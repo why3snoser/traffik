@@ -236,7 +236,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform traffik_private.require_soft_editor_key(p_editor_key);
+  -- Public read-only access to synced credentials and subscription emails.
+  -- Anyone with the site's Supabase anon key can call this RPC.
   return jsonb_build_object(
     'cards', coalesce((select jsonb_object_agg(entry.profile ->> 'id', jsonb_build_object(
       'login', credentials.login, 'password', credentials.password, 'email', subscriptions.email

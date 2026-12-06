@@ -3,13 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { ANKETA_DETAIL_COLUMN, AnketaLocations, type LocationLayout } from '@/components/AnketaLocations'
 import { LiveSoftLocationCard } from '@/components/LiveSoftLocationCard'
-import { LiveSoftAccess } from '@/components/LiveSoftAccess'
 import { useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
 import { useT } from '@/i18n'
 
 function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId: string }) {
   const t = useT()
-  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, access, subscription } = useLiveSoftProfiles(workerId, true)
+  const { profiles, status, premiumIssue, marked, subscriptions, privateCards } = useLiveSoftProfiles(workerId, true)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const profile = profiles.find(candidate => candidate.id === profileId)
 
@@ -30,7 +29,6 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
         ) : (
           <p className="text-sm text-text-muted" role="status">{status === 'loading' ? t('soft_profiles_loading') : status === 'unavailable' ? t('soft_profiles_unavailable') : t('not_found')}</p>
         )}
-        {profile && <div className="mt-4"><LiveSoftAccess access={access} /></div>}
       </div>
 
       {profile && (
@@ -40,8 +38,8 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
           </p>}
           <AnketaLocations layout={layout} onLayoutChange={setLayout}>
             <LiveSoftLocationCard profile={profile} layout={layout}
-              premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
-              subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} subscription={subscription} />
+              premiumMarked={marked.has(profile.id)}
+              subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} />
           </AnketaLocations>
         </div>
       )}
