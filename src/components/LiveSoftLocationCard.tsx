@@ -22,7 +22,7 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   const [subscriptionOpen, setSubscriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
-  const [unlinkFailed, setUnlinkFailed] = useState(false)
+  const [unlinkError, setUnlinkError] = useState('')
   const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
   const copyTimer = useRef<number>()
@@ -50,18 +50,18 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   function closeEditor() {
     setSubscriptionOpen(false)
     setFailure(null)
-    setUnlinkFailed(false)
+    setUnlinkError('')
   }
 
   async function unlinkAll() {
     if (busy || unlinking || !window.confirm(t('subscription_unlink_all_confirm'))) return
     setUnlinking(true)
-    setUnlinkFailed(false)
+    setUnlinkError('')
     try {
       const error = await subscription.unlinkAllSubscriptions()
-      if (error) setUnlinkFailed(true)
-    } catch {
-      setUnlinkFailed(true)
+      if (error) setUnlinkError(`${error.code || 'RPC'}: ${error.message}`)
+    } catch (error) {
+      setUnlinkError(error instanceof Error ? error.message : 'Network error')
     } finally {
       setUnlinking(false)
     }
@@ -128,7 +128,7 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               {unlinking ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Unlink size={13} aria-hidden="true" />}
               {t(unlinking ? 'subscription_unlinking_all' : 'subscription_unlink_all')}
             </button>
-            {unlinkFailed && <p role="alert" className="text-xs text-danger">{t('subscription_unlink_all_failed')}</p>}
+            {unlinkError && <p role="alert" className="break-words text-xs text-danger">{t('subscription_unlink_all_failed')} ({unlinkError})</p>}
             {!appleIds?.length && <p className="text-sm text-text-muted">{t('apple_empty')}</p>}
             {appleIds?.map(appleId => {
               const email = appleId.email.trim().toLowerCase()
