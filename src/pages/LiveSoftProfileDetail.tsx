@@ -24,7 +24,9 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
             <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent-glow" aria-hidden="true">
               <span className="gradient-text text-2xl font-bold">{Array.from(profile.name.trim())[0]?.toLocaleUpperCase()}</span>
             </div>
-            <h2 className="design-heading min-w-0 break-words text-xl font-bold text-text">{profile.name}</h2>
+            <h2 className="design-heading min-w-0 break-words text-xl font-bold text-text">
+              {profile.name}{profile.age != null && <span>, {profile.age}</span>}
+            </h2>
           </div>
         ) : (
           <p className="text-sm text-text-muted" role="status">{status === 'loading' ? t('soft_profiles_loading') : status === 'unavailable' ? t('soft_profiles_unavailable') : t('not_found')}</p>

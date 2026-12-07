@@ -65,7 +65,7 @@ begin
       'premium', coalesce(profile.premium, false),
       'population', coalesce(profile.population, 0)
     ) order by profile.position)
-    from jsonb_to_recordset(snapshot.profiles) with ordinality as profile(id text, name text, city text, preset_number integer, vk_linked boolean, premium boolean, population integer, position bigint)
+    from jsonb_to_recordset(snapshot.profiles) with ordinality as profile(id text, name text, city text, preset_number integer, vk_linked boolean, premium boolean, population integer, age integer, position bigint)
     where profile.id is not null and profile.name is not null
   ), '[]'::jsonb)
   from jsonb_to_recordset(p_snapshots) as snapshot(worker_id text, profiles jsonb)

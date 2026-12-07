@@ -5,10 +5,11 @@ import { useT } from '@/i18n'
 export const ANKETA_DETAIL_COLUMN = 'w-full max-w-[44rem]'
 export type LocationLayout = 'list' | 'grid'
 
-export function AnketaLocations({ layout, onLayoutChange, children }: {
+export function AnketaLocations({ layout, onLayoutChange, children, grouped = false }: {
   layout: LocationLayout
   onLayoutChange: (layout: LocationLayout) => void
   children: ReactNode
+  grouped?: boolean
 }) {
   const t = useT()
   const grid = layout === 'grid'
@@ -29,7 +30,7 @@ export function AnketaLocations({ layout, onLayoutChange, children }: {
           })}
         </div>
       </div>
-      <div className={`grid gap-3 ${grid ? 'lg:auto-rows-fr lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
+      <div className={grouped ? 'grid gap-5' : `grid gap-3 ${grid ? 'lg:auto-rows-fr lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
         {children}
       </div>
     </section>

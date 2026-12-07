@@ -136,23 +136,10 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
 
   return (
     <>
-      <div className="flex items-center gap-4 px-1">
-        <div className="grid size-16 shrink-0 place-items-center rounded-2xl border border-accent/20 bg-accent-glow">
-          <span className="text-2xl font-bold gradient-text">{(profile.name || 'А').charAt(0)}</span>
-        </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-1">
-            <h2 className="design-heading break-words text-xl font-bold text-text">{profile.name}</h2>
-            {profile.age && <span className="text-xl font-bold text-text">, {profile.age}</span>}
-          </div>
-        </div>
-      </div>
-      <AnketaLocationCard city={profile.city || t('form_city_placeholder')} layout={layout}>
+      <div className={`min-w-0 rounded-[20px] ${profile.premium || premiumMarked || subscriptionLinked ? 'ring-1 ring-amber-100/60 shadow-[0_0_18px_rgba(255,247,220,0.18)]' : ''}`}>
+        <AnketaLocationCard city={profile.city || t('form_city_placeholder')} layout={layout}>
       <AnketaLinkedData>
-        <div className="mb-2 flex items-center justify-between gap-2 px-0.5 text-sm font-medium text-text">
-          <span className="min-w-0 break-words">{profile.name}</span>
-          {Number.isInteger(profile.preset_number) && <span className="shrink-0 text-xs text-text-muted">№ {profile.preset_number}</span>}
-        </div>
+        {Number.isInteger(profile.preset_number) && <div className="mb-2 flex justify-end px-0.5 text-xs text-text-muted">№ {profile.preset_number}</div>}
         {privateCards ? (
           <div className="grid gap-2">
             {card?.login && <LocationCopyRow label={t('locations_login')} value={card.login} icon={Phone}
@@ -213,7 +200,8 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
           {t(failure === 'denied' ? 'soft_access_denied' : failure === 'occupied' ? 'apple_busy' : 'soft_premium_unavailable')}
         </p>}
       </BottomSheet>}
-      </AnketaLocationCard>
+        </AnketaLocationCard>
+      </div>
     </>
   )
 }

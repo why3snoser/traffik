@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, User } from 'lucide-react'
 import { ANKETA_DETAIL_COLUMN, AnketaLocations, type LocationLayout } from '@/components/AnketaLocations'
 import { LiveSoftLocationCard } from '@/components/LiveSoftLocationCard'
-import { useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
+import { useLiveSoftProfiles, type SoftProfile } from '@/lib/liveSoftProfiles'
 import { useStore } from '@/store'
 import { useT } from '@/i18n'
 
@@ -12,6 +12,19 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
   const worker = useStore(state => state.workers.find(item => item.id === workerId))
   const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, subscription } = useLiveSoftProfiles(workerId, true)
   const [layout, setLayout] = useState<LocationLayout>('list')
+  const groups: { name: string; age?: number | null; profiles: SoftProfile[] }[] = []
+  const groupByName = new Map<string, typeof groups[number]>()
+  for (const profile of profiles) {
+    const key = profile.name.trim().toLocaleLowerCase()
+    let group = groupByName.get(key)
+    if (!group) {
+      group = { name: profile.name, age: profile.age, profiles: [] }
+      groupByName.set(key, group)
+      groups.push(group)
+    }
+    if (group.age == null && profile.age != null) group.age = profile.age
+    group.profiles.push(profile)
+  }
   const workerPath = `/workers/${encodeURIComponent(workerId)}`
   const message = status === 'loading' ? t('soft_profiles_loading')
     : status === 'unlinked' ? t('soft_profiles_unlinked')
@@ -34,11 +47,25 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
           {premiumIssue && premiumIssue !== 'loading' && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">
             {t(premiumIssue === 'setup' ? 'soft_premium_setup' : 'soft_premium_unavailable')}
           </p>}
-          <AnketaLocations layout={layout} onLayoutChange={setLayout}>
-            {profiles.map(profile => (
-              <LiveSoftLocationCard key={profile.id} profile={profile} layout={layout}
-                premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
-                subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} subscription={subscription} />
+          <AnketaLocations layout={layout} onLayoutChange={setLayout} grouped>
+            {groups.map(group => (
+              <section key={group.name.toLocaleLowerCase()} className="min-w-0">
+                <div className="mb-3 flex min-w-0 items-center gap-3 px-1">
+                  <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-accent/20 bg-accent-glow" aria-hidden="true">
+                    <span className="text-lg font-bold gradient-text">{Array.from(group.name.trim())[0]?.toLocaleUpperCase()}</span>
+                  </div>
+                  <h2 className="design-heading min-w-0 break-words text-base font-bold text-text">
+                    {group.name}{group.age != null && <span>, {group.age}</span>}
+                  </h2>
+                </div>
+                <div className={`grid gap-3 ${layout === 'grid' ? 'lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
+                  {group.profiles.map(profile => (
+                    <LiveSoftLocationCard key={profile.id} profile={profile} layout={layout}
+                      premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
+                      subscriptionLinked={subscriptions.has(profile.id)} privateCards={privateCards} subscription={subscription} />
+                  ))}
+                </div>
+              </section>
             ))}
           </AnketaLocations>
         </div>
