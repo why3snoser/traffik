@@ -243,6 +243,7 @@ interface AppState {
   workerTimers: Record<string, SessionTimer> // live per-worker stopwatches
 
   initialize: () => Promise<void>
+  refreshWorkers: () => Promise<void>
 
   startWorkerSession: (workerId: string) => void
   stopWorkerSession: (workerId: string) => void
@@ -459,14 +460,29 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   // ── Workers ─────────────────────────────────────────────────────────
+  refreshWorkers: async () => {
+    const { data, error } = await supabase.from('workers').select('*').order('created_at', { ascending: false })
+    if (error || !data) return
+    const previous = new Map(get().workers.map(worker => [worker.id, worker]))
+    const avatars = get().profile.workerAvatars ?? {}
+    set({ workers: data.map(row => ({
+      id: row.id, name: row.name, emoji: row.emoji, totalProfit: previous.get(row.id)?.totalProfit ?? row.total_profit,
+      createdAt: row.created_at, avatarUrl: avatars[row.id],
+    })) })
+  },
+
   addWorker: async (name, emoji) => {
     const worker: Worker = {
       id: uid(), name, emoji, totalProfit: 0, createdAt: new Date().toISOString(),
     }
     set(s => ({ workers: [worker, ...s.workers] }))
-    await supabase.from('workers').insert({
+    const { error } = await supabase.from('workers').insert({
       id: worker.id, name, emoji, total_profit: 0, created_at: worker.createdAt,
     })
+    if (error) {
+      set(s => ({ workers: s.workers.filter(item => item.id !== worker.id) }))
+      throw error
+    }
     return worker
   },
 

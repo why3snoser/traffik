@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, Pencil, Search, Users } from 'lucide-react'
 import { useStore } from '@/store'
@@ -15,6 +15,7 @@ export default function Workers() {
   const workers = useStore(s => s.workers)
   const profits = useStore(s => s.profits)
   const addWorker = useStore(s => s.addWorker)
+  const refreshWorkers = useStore(s => s.refreshWorkers)
   const setWorkerAvatar = useStore(s => s.setWorkerAvatar)
   const { rubToUsd: fromRub, usdToUah: toUah } = useStore(s => s.profile.settings)
   const navigate = useNavigate()
@@ -30,6 +31,19 @@ export default function Workers() {
 
   const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const sync = () => { if (document.visibilityState === 'visible') void refreshWorkers() }
+    sync()
+    const timer = window.setInterval(sync, 15_000)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [refreshWorkers])
 
   const handleAdd = async () => {
     if (!name.trim() || savingRef.current) return
