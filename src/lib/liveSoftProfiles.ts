@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 export type SoftProfile = {
   id: string
   name: string
+  age?: number | null
   city: string | null
   preset_number?: number | null
   vk_linked?: boolean | null

@@ -58,6 +58,7 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', left(profile.id, 64),
       'name', left(profile.name, 160),
+      'age', profile.age,
       'city', left(profile.city, 120),
       'preset_number', profile.preset_number,
       'vk_linked', profile.vk_linked,
