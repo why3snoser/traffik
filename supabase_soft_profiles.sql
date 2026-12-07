@@ -61,9 +61,10 @@ begin
       'city', left(profile.city, 120),
       'preset_number', profile.preset_number,
       'vk_linked', profile.vk_linked,
-      'premium', coalesce(profile.premium, false)
-    ) order by profile.name, profile.id)
-    from jsonb_to_recordset(snapshot.profiles) as profile(id text, name text, city text, preset_number integer, vk_linked boolean, premium boolean)
+      'premium', coalesce(profile.premium, false),
+      'population', coalesce(profile.population, 0)
+    ) order by profile.position)
+    from jsonb_to_recordset(snapshot.profiles) with ordinality as profile(id text, name text, city text, preset_number integer, vk_linked boolean, premium boolean, population integer, position bigint)
     where profile.id is not null and profile.name is not null
   ), '[]'::jsonb)
   from jsonb_to_recordset(p_snapshots) as snapshot(worker_id text, profiles jsonb)
@@ -347,6 +348,38 @@ revoke all on function public.get_soft_profile_subscription(text, text, text) fr
 grant execute on function public.get_soft_profile_subscription(text, text, text) to anon, authenticated;
 revoke all on function public.set_soft_profile_subscription(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.set_soft_profile_subscription(text, text, text, text) to anon, authenticated;
+
+create or replace function public.get_soft_occupied_emails()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(distinct lower(btrim(email))), '[]'::jsonb)
+  from traffik_private.soft_profile_subscription_emails;
+$$;
+revoke all on function public.get_soft_occupied_emails() from public, anon, authenticated;
+grant execute on function public.get_soft_occupied_emails() to anon, authenticated;
+
+create or replace function public.unlink_soft_profile_subscription(
+  p_worker_id text, p_profile_id text, p_editor_key text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform traffik_private.require_soft_profile_editor(p_worker_id, p_profile_id, p_editor_key);
+  perform pg_advisory_xact_lock(71289, 2);
+  delete from traffik_private.soft_profile_subscription_emails
+  where worker_id = p_worker_id and profile_id = p_profile_id;
+  update public.soft_profile_premium set subscription_linked = false
+  where worker_id = p_worker_id and profile_id = p_profile_id;
+end;
+$$;
+revoke all on function public.unlink_soft_profile_subscription(text, text, text) from public, anon, authenticated;
+grant execute on function public.unlink_soft_profile_subscription(text, text, text) to anon, authenticated;
 
 -- Disconnect every email attached to synced soft profiles, leaving Premium marks intact.
 -- This is intentionally callable without sign-in, like the other soft subscription edits.

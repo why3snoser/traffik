@@ -9,6 +9,7 @@ import { BottomSheet } from '@/components/BottomSheet'
 import { SubscriptionAccountRow } from '@/components/SubscriptionAccountRow'
 import { ANKETA_DETAIL_COLUMN as DETAIL_COLUMN, AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaLocations, AnketaSubscriptionHeader, AnketaSubscriptionPanel, LocationCopyRow, type CopyStatus } from '@/components/AnketaLocations'
 import { compressImage, compressVideo, downloadDataUrl } from '@/lib/media'
+import { getSoftOccupiedEmails } from '@/lib/liveSoftProfiles'
 
 export default function AnketaDetail() {
   const { id } = useParams<{ id: string }>()
@@ -33,6 +34,8 @@ export default function AnketaDetail() {
   const [selectedCityIdForPremium, setSelectedCityIdForPremium] = useState<string | null>(null)
   const [unlinkStatus, setUnlinkStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
   const [connectStatus, setConnectStatus] = useState<'idle' | 'pending' | 'occupied' | 'failed'>('idle')
+  const [softOccupied, setSoftOccupied] = useState<Set<string> | null>(null)
+  const [softOccupancyError, setSoftOccupancyError] = useState(false)
   const [premImportText, setPremImportText] = useState('')
   const [premImportMsg, setPremImportMsg] = useState('')
   const [premAddOpen, setPremAddOpen] = useState(false)
@@ -55,9 +58,27 @@ export default function AnketaDetail() {
 
   const occupiedAppleEmails = useMemo(() => {
     const emails = new Set<string>()
-    anketas.forEach(a => a.cities.forEach(c => { if (c.appleId?.email) emails.add(c.appleId.email) }))
+    for (const email of softOccupied ?? []) emails.add(email)
+    anketas.forEach(a => a.cities.forEach(c => { if (c.appleId?.email) emails.add(c.appleId.email.trim().toLowerCase()) }))
     return emails
-  }, [anketas])
+  }, [anketas, softOccupied])
+
+  useEffect(() => {
+    if (!showPremiumModal) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const emails = await getSoftOccupiedEmails()
+        if (active) { setSoftOccupied(emails); setSoftOccupancyError(false) }
+      } catch {
+        if (active) { setSoftOccupied(null); setSoftOccupancyError(true) }
+      }
+    }
+    setSoftOccupied(null)
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 15_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [showPremiumModal])
 
   const anketa = anketas.find(a => a.id === id)
   if (!anketa) return <div className="p-8 text-text-muted">{t('not_found')}</div>
@@ -152,7 +173,8 @@ export default function AnketaDetail() {
   }
 
   const handleInstallPremium = async (appleId: AppleIdEntry) => {
-    if (!premiumCity || !canConnectPremium || occupiedAppleEmails.has(appleId.email)) return
+    if (!premiumCity || !canConnectPremium || occupiedAppleEmails.has(appleId.email.trim().toLowerCase())
+      || softOccupied?.has(appleId.email.trim().toLowerCase())) return
     setConnectStatus('pending')
     try {
       await setAppleIdForCity(anketa.id, premiumCity.id, appleId)
@@ -613,13 +635,15 @@ export default function AnketaDetail() {
 
         {/* No nested scroller — the sheet itself scrolls. A scroll box inside a
             draggable sheet swallows the touch gesture and traps the finger. */}
+        {softOccupancyError && <p role="alert" className="mb-3 text-xs text-danger">Не удалось проверить занятость почт в Live from soft.</p>}
+        {softOccupied === null && !softOccupancyError && <p role="status" className="mb-3 text-xs text-text-muted">Проверяем почты Live from soft…</p>}
         <div className="flex flex-col gap-2">
           {(profile.appleIds ?? []).length === 0 ? (
             <p className="text-text-muted text-sm text-center py-4">The list is empty. Add accounts above.</p>
           ) : (
             (profile.appleIds ?? []).map(appleId => {
-              const occupied = occupiedAppleEmails.has(appleId.email)
-              const canConnect = canConnectPremium && !occupied
+              const occupied = occupiedAppleEmails.has(appleId.email.trim().toLowerCase()) || !!softOccupied?.has(appleId.email.trim().toLowerCase())
+              const canConnect = canConnectPremium && softOccupied !== null && !occupied
               return (
                 <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={occupied}
                   canConnect={canConnect} copied={copied} copy={copy} onConnect={handleInstallPremium} />

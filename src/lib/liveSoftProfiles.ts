@@ -8,6 +8,7 @@ export type SoftProfile = {
   preset_number?: number | null
   vk_linked?: boolean | null
   premium: boolean
+  population?: number | null
 }
 
 type Snapshot = {
@@ -18,9 +19,26 @@ type Snapshot = {
   subscriptions: Set<string>
 }
 
+export function sortSoftProfiles(profiles: SoftProfile[], marked: Set<string>) {
+  return [...profiles].sort((a, b) =>
+    Number(Boolean(b.premium || marked.has(b.id))) - Number(Boolean(a.premium || marked.has(a.id)))
+    || (b.population ?? 0) - (a.population ?? 0)
+    || (a.preset_number ?? Infinity) - (b.preset_number ?? Infinity)
+    || a.id.localeCompare(b.id))
+}
+
 type PrivateCards = {
   cards: Record<string, { login: string | null; password: string | null; email: string | null }>
   occupied_emails: string[]
+}
+
+export async function getSoftOccupiedEmails() {
+  const { data: workers, error: workersError } = await supabase.from('soft_profile_snapshots').select('worker_id').limit(1)
+  if (workersError) throw workersError
+  if (!workers?.length) return new Set<string>()
+  const { data, error } = await supabase.rpc('get_soft_occupied_emails')
+  if (error) throw error
+  return new Set((Array.isArray(data) ? data : []).map((email: string) => email.trim().toLowerCase()))
 }
 
 async function getPrivateCards(workerId: string, signal: AbortSignal) {
@@ -96,8 +114,8 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
       const subscriptions = new Set(previous.subscriptions)
       if (marked) next.add(profileId)
       else next.delete(profileId)
-      if (linked) subscriptions.add(profileId)
-      else if (!marked) subscriptions.delete(profileId)
+      if (linked === true) subscriptions.add(profileId)
+      else if (linked === false || !marked) subscriptions.delete(profileId)
       return { ...previous, marked: next, subscriptions }
     })
     setRevision(value => value + 1)
@@ -117,10 +135,18 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
   function updateEmail(profileId: string, email: string | null) {
     setPrivateResult(previous => {
       if (!previous?.cards || previous.workerId !== workerId) return previous
+    const oldEmail = previous.cards.cards[profileId]?.email
+    const normalizedEmail = email?.trim().toLowerCase()
+    const oldStillUsed = oldEmail && Object.entries(previous.cards.cards)
+      .some(([id, card]) => id !== profileId && card.email?.trim().toLowerCase() === oldEmail.trim().toLowerCase())
+    const occupied_emails = oldEmail && email === null && !oldStillUsed
+      ? previous.cards.occupied_emails.filter(value => value !== oldEmail.trim().toLowerCase())
+      : normalizedEmail ? [...new Set([...previous.cards.occupied_emails, normalizedEmail])] : previous.cards.occupied_emails
       return {
         ...previous,
         cards: {
           ...previous.cards,
+          occupied_emails,
           cards: {
             ...previous.cards.cards,
             [profileId]: { ...(previous.cards.cards[profileId] ?? { login: null, password: null }), email },
@@ -138,6 +164,17 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
       updateEmail(profileId, email)
       updateMark(profileId, true, true)
     } else if (error.code === '42501' || error.code === '23505') setRevision(value => value + 1)
+    return error
+  }
+
+  async function unlinkSubscription(profileId: string) {
+    const { error } = await supabase.rpc('unlink_soft_profile_subscription', {
+      p_worker_id: workerId, p_profile_id: profileId, p_editor_key: null,
+    })
+    if (!error) {
+      updateEmail(profileId, null)
+      updateMark(profileId, true, false)
+    } else setRevision(value => value + 1)
     return error
   }
 
@@ -160,9 +197,10 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
 
   return {
     ...snapshot,
+    profiles: sortSoftProfiles(snapshot.profiles, snapshot.marked),
     premiumReady: snapshot.premiumIssue === null,
     privateCards: privateState?.cards ?? null,
     access: { issue: privateState?.issue ?? null },
-    subscription: { setSubscription, setPremium, unlinkAllSubscriptions },
+    subscription: { setSubscription, setPremium, unlinkSubscription, unlinkAllSubscriptions },
   }
 }

@@ -1,9 +1,10 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { AtSign, Key, Loader2, Phone, Unlink } from 'lucide-react'
+import { AtSign, Key, Link2, Loader2, Phone, Unlink } from 'lucide-react'
 import { AnketaAddSubscription, AnketaLinkedData, AnketaLocationCard, AnketaSubscriptionHeader, AnketaSubscriptionPanel, LocationCopyRow, type CopyStatus, type LocationLayout } from '@/components/AnketaLocations'
 import { BottomSheet } from '@/components/BottomSheet'
 import { SubscriptionAccountRow } from '@/components/SubscriptionAccountRow'
 import type { SoftProfile, useLiveSoftProfiles } from '@/lib/liveSoftProfiles'
+import { getSoftOccupiedEmails } from '@/lib/liveSoftProfiles'
 import { useStore } from '@/store'
 import { useT } from '@/i18n'
 
@@ -23,7 +24,9 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   const [subscriptionOpen, setSubscriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
+  const [unlinkingAll, setUnlinkingAll] = useState(false)
   const [unlinkError, setUnlinkError] = useState('')
+  const [accountEmails, setAccountEmails] = useState<Set<string> | null>(null)
   const [unlinkDone, setUnlinkDone] = useState(false)
   const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
@@ -34,6 +37,21 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
     copyRequest.current++
     window.clearTimeout(copyTimer.current)
   }, [])
+
+  useEffect(() => {
+    if (!subscriptionOpen) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const emails = await getSoftOccupiedEmails()
+        if (active) setAccountEmails(emails)
+      } catch { if (active) setAccountEmails(null) }
+    }
+    setAccountEmails(null)
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 15_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [subscriptionOpen])
 
   async function copy(value: string, key: string) {
     const request = ++copyRequest.current
@@ -57,8 +75,8 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   }
 
   async function unlinkAll() {
-    if (busy || unlinking || !window.confirm(t('subscription_unlink_all_confirm'))) return
-    setUnlinking(true)
+    if (busy || unlinking || unlinkingAll || !window.confirm(t('subscription_unlink_all_confirm'))) return
+    setUnlinkingAll(true)
     setUnlinkError('')
     setUnlinkDone(false)
     try {
@@ -68,6 +86,20 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
       const error = await subscription.unlinkAllSubscriptions()
       if (error) setUnlinkError(`${error.code || 'RPC'}: ${error.message}`)
       else setUnlinkDone(true)
+    } catch (error) {
+      setUnlinkError(error instanceof Error ? error.message : 'Network error')
+    } finally {
+      setUnlinkingAll(false)
+    }
+  }
+
+  async function unlinkEmail() {
+    if (busy || unlinking || unlinkingAll || !window.confirm(t('subscription_remove') + '?')) return
+    setUnlinking(true)
+    setUnlinkError('')
+    try {
+      const error = await subscription.unlinkSubscription(profile.id)
+      if (error) setUnlinkError(`${error.code || 'RPC'}: ${error.message}`)
     } catch (error) {
       setUnlinkError(error instanceof Error ? error.message : 'Network error')
     } finally {
@@ -92,12 +124,11 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   }
 
   const card = privateCards?.cards[profile.id]
-  const occupied = new Set(subscriptionOpen ? privateCards?.occupied_emails ?? [] : [])
-  if (subscriptionOpen && privateCards) {
-    for (const anketa of anketas) {
-      for (const city of anketa.cities) {
-        if (city.appleId?.email) occupied.add(city.appleId.email.trim().toLowerCase())
-      }
+  const appleId = appleIds?.find(account => account.email.trim().toLowerCase() === card?.email?.trim().toLowerCase())
+  const occupied = new Set([...(privateCards?.occupied_emails ?? []), ...(accountEmails ?? [])])
+  for (const anketa of anketas) {
+    for (const city of anketa.cities) {
+      if (city.appleId?.email) occupied.add(city.appleId.email.trim().toLowerCase())
     }
   }
 
@@ -123,18 +154,33 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
 
       <AnketaSubscriptionPanel layout={layout}>
         {title && <AnketaSubscriptionHeader title={title} onOpen={premiumReady && subscriptionLinked && privateCards ? () => setSubscriptionOpen(true) : undefined} />}
-        {card?.email && <LocationCopyRow label="Email" value={card.email} icon={AtSign} compact
-          status={copyFeedback?.key === 'subscription' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'subscription')} />}
+        {card?.email && <div className="grid gap-1.5">
+          <LocationCopyRow label="Email" value={card.email} icon={AtSign} compact
+            status={copyFeedback?.key === 'subscription' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'subscription')} />
+          {appleId?.password && <LocationCopyRow label={t('apple_password')} value={appleId.password} icon={Key} compact
+            status={copyFeedback?.key === 'apple-password' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'apple-password')} />}
+          {appleId?.mailPassword && <LocationCopyRow label={t('subscription_mail_password')} value={appleId.mailPassword} icon={Key} compact
+            status={copyFeedback?.key === 'mail-password' ? copyFeedback.status : undefined} onCopy={value => copy(value, 'mail-password')} />}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {appleId?.smsLink && <a href={appleId.smsLink} target="_blank" rel="noreferrer"
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-bg">
+              <Link2 size={14} aria-hidden="true" />{t('subscription_code')}
+            </a>}
+            <button type="button" disabled={busy || unlinking} onClick={() => void unlinkEmail()}
+              className="min-h-10 px-2 text-xs text-danger disabled:opacity-50">{t('subscription_remove')}</button>
+          </div>
+          {unlinkError && <p role="alert" className="text-xs text-danger">{unlinkError}</p>}
+        </div>}
         {!subscriptionLinked && <AnketaAddSubscription layout={layout} onClick={() => setSubscriptionOpen(true)} disabled={!privateCards || !premiumReady} />}
       </AnketaSubscriptionPanel>
 
-      {subscriptionOpen && <BottomSheet open onClose={() => { if (!busy && !unlinking) closeEditor() }} title={t('subscription_accounts')}>
+      {subscriptionOpen && <BottomSheet open onClose={() => { if (!busy && !unlinking && !unlinkingAll) closeEditor() }} title={t('subscription_accounts')}>
         {privateCards ? (
           <div className="grid gap-2">
-            <button type="button" onClick={() => void unlinkAll()} disabled={busy || unlinking}
+            <button type="button" onClick={() => void unlinkAll()} disabled={busy || unlinking || unlinkingAll}
               className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:opacity-50">
-              {unlinking ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Unlink size={13} aria-hidden="true" />}
-              {t(unlinking ? 'subscription_unlinking_all' : 'subscription_unlink_all')}
+              {unlinkingAll ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Unlink size={13} aria-hidden="true" />}
+              {t(unlinkingAll ? 'subscription_unlinking_all' : 'subscription_unlink_all')}
             </button>
             {unlinkError && <p role="alert" className="break-words text-xs text-danger">{t('subscription_unlink_all_failed')} ({unlinkError})</p>}
             {unlinkDone && <p role="status" className="text-xs text-success">Почты отвязаны от анкет Traffik и софта.</p>}
@@ -143,10 +189,10 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               const email = appleId.email.trim().toLowerCase()
               const inUse = occupied.has(email)
               return <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={inUse}
-                canConnect={!busy && !unlinking && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
+                canConnect={!busy && !unlinking && !unlinkingAll && accountEmails !== null && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
                 copy={copy} onConnect={account => void save('attach', account.email)} />
             })}
-            <button type="button" disabled={busy || unlinking} onClick={() => void save(premiumMarked ? 'remove' : 'mark')} className="workspace-button">
+            <button type="button" disabled={busy || unlinking || unlinkingAll} onClick={() => void save(premiumMarked ? 'remove' : 'mark')} className="workspace-button">
               {t(premiumMarked ? 'subscription_remove' : 'soft_premium_add')}
             </button>
           </div>
