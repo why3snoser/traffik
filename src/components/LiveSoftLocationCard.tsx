@@ -27,6 +27,7 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
   const [unlinkingAll, setUnlinkingAll] = useState(false)
   const [unlinkError, setUnlinkError] = useState('')
   const [accountEmails, setAccountEmails] = useState<Set<string> | null>(null)
+  const [accountEmailsError, setAccountEmailsError] = useState(false)
   const [unlinkDone, setUnlinkDone] = useState(false)
   const [failure, setFailure] = useState<'denied' | 'save' | 'occupied' | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: CopyStatus } | null>(null)
@@ -44,10 +45,19 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
     const refresh = async () => {
       try {
         const emails = await getSoftOccupiedEmails()
-        if (active) setAccountEmails(emails)
-      } catch { if (active) setAccountEmails(null) }
+        if (active) {
+          setAccountEmails(emails)
+          setAccountEmailsError(false)
+        }
+      } catch {
+        if (active) {
+          setAccountEmails(null)
+          setAccountEmailsError(true)
+        }
+      }
     }
     setAccountEmails(null)
+    setAccountEmailsError(false)
     void refresh()
     const timer = window.setInterval(() => void refresh(), 15_000)
     return () => { active = false; window.clearInterval(timer) }
@@ -188,7 +198,9 @@ export function LiveSoftLocationCard({ profile, layout, premiumReady, premiumMar
               const email = appleId.email.trim().toLowerCase()
               const inUse = occupied.has(email)
               return <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={inUse}
-                canConnect={!busy && !unlinking && !unlinkingAll && accountEmails !== null && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
+                // A failed optional occupancy lookup must not make every account
+                // impossible to connect; the attach RPC remains authoritative.
+                canConnect={!busy && !unlinking && !unlinkingAll && (accountEmails !== null || accountEmailsError) && !inUse} copied={copyFeedback?.status === 'copied' ? copyFeedback.key : null}
                 copy={copy} onConnect={account => void save('attach', account.email)} />
             })}
             <button type="button" disabled={busy || unlinking || unlinkingAll} onClick={() => void save(premiumMarked ? 'remove' : 'mark')} className="workspace-button">

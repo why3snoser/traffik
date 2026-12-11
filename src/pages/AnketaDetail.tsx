@@ -643,7 +643,9 @@ export default function AnketaDetail() {
           ) : (
             (profile.appleIds ?? []).map(appleId => {
               const occupied = occupiedAppleEmails.has(appleId.email.trim().toLowerCase()) || !!softOccupied?.has(appleId.email.trim().toLowerCase())
-              const canConnect = canConnectPremium && softOccupied !== null && !occupied
+              // If the optional Live from soft occupancy lookup is unavailable,
+              // keep Connect usable. The database still rejects duplicate emails.
+              const canConnect = canConnectPremium && (softOccupied !== null || softOccupancyError) && !occupied
               return (
                 <SubscriptionAccountRow key={appleId.email} appleId={appleId} occupied={occupied}
                   canConnect={canConnect} copied={copied} copy={copy} onConnect={handleInstallPremium} />
