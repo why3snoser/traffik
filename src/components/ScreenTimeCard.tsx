@@ -1,201 +1,116 @@
-import { useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
-import { Monitor, Smartphone, Tablet, Clock } from 'lucide-react'
-import { useT } from '@/i18n'
-import { aggregateUsage, detectDevice, useUsage, type DeviceKind } from '@/lib/usage'
+import { useState } from 'react'
+import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react'
+import { INTL_LOCALE, useLang, useT } from '@/i18n'
+import { useUsage } from '@/lib/usage'
+import { dayKey, HOUR, summarize } from '@/lib/workTime'
 
-const DEVICE_ICON: Record<DeviceKind, typeof Monitor> = {
-  desktop: Monitor,
-  mobile: Smartphone,
-  tablet: Tablet,
+const labels = {
+  en: ['Work time','Background timer','Start','Stop','Last 7 days','Month','Sync unavailable. Totals may be incomplete.','Overlapping time counts once','Hours'],
+  ru: ['Время работы','Фоновый таймер','Старт','Стоп','За 7 дней','За месяц','Нет синхронизации. Данные могут быть неполными.','Совпадающее время учтено один раз','Часы'],
+  uk: ['Час роботи','Фоновий таймер','Старт','Стоп','За 7 днів','За місяць','Немає синхронізації. Дані можуть бути неповними.','Збіги часу враховано один раз','Години'],
 }
+const colors = ['#fa695c','#ffa653','#f5d065','#34c18f','#85f8bb']
+const sum = (items: number[]) => items.reduce((a,b) => a+b,0)
+const iso = (time: number) => new Date(time).toISOString().slice(0,10)
+const day = HOUR*24
 
-/** Mirrors `PROFIT_TYPE_KEYS` in `@/i18n` — keeps the label lookup type-safe. */
-const DEVICE_LABEL_KEY = {
-  desktop: 'device_desktop',
-  mobile: 'device_mobile',
-  tablet: 'device_tablet',
-} as const
-
-const RANGES = [
-  { id: 'today', days: 1 },
-  { id: '7d', days: 7 },
-  { id: '30d', days: 30 },
-] as const
-
-type RangeId = typeof RANGES[number]['id']
-
-/**
- * "When do I use this, and from what" — total time on the site, broken down by
- * hour of the day and by device.
- *
- * Bars are summed across every day in range, so the shape answers "what time of
- * day am I usually here", not "what happened on one particular date" — that is
- * what the activity heatmap below it is for.
- */
 export function ScreenTimeCard() {
+  const lang = useLang()
+  const locale = INTL_LOCALE[lang]
   const t = useT()
-  const [range, setRange] = useState<RangeId>('today')
-  const days = RANGES.find(r => r.id === range)!.days
-  const { rows, loading } = useUsage(days)
-  const thisDevice = detectDevice()
-
-  const { byHour, byDevice, totalMs, visits, peakHour } = useMemo(
-    () => aggregateUsage(rows),
-    [rows]
-  )
-
-  const maxHour = Math.max(...byHour, 1)
-  const currentHour = new Date().getHours()
-  const empty = totalMs <= 0
-
-  const fmtDur = (ms: number, showSeconds = false) => {
-    const h = Math.floor(ms / 3600000)
-    const m = Math.floor((ms % 3600000) / 60000)
-    const seconds = t('dur_s')(Math.floor((ms % 60000) / 1000))
-    if (h === 0 && m === 0) return seconds
-    const minutes = h > 0 ? t('dur_hm')(h, m) : t('dur_m')(m)
-    return showSeconds ? `${minutes} ${seconds}` : minutes
+  const l = labels[lang]
+  const today = dayKey(Date.now())
+  const [view,setView] = useState('')
+  const [selected,setSelected] = useState('')
+  const month = view || today.slice(0,7)
+  const first = Date.parse(month+'-01')
+  const shift = (n: number) => Date.UTC(new Date(first).getUTCFullYear(),new Date(first).getUTCMonth()+n,1)
+  const next = shift(1)
+  const lo = first-8*day
+  const hi = next+day
+  const {rows,started,now,toggle,busy,error} = useUsage(lo,hi)
+  const {days} = summarize(rows,lo,hi)
+  const dates = Array.from({length:(next-first)/day},(_,i) => iso(first+i*day))
+  const total = (key:string) => sum(days.get(key) ?? [])
+  const currentMonth = today.startsWith(month)
+  const key = selected || (currentMonth ? today : dates[dates.length-1])
+  const hours = days.get(key) ?? Array<number>(24).fill(0)
+  const week = sum(Array.from({length:7},(_,i) => total(iso(Date.parse(key)-i*day))))
+  const duration = (ms:number) => {
+    const h = Math.floor(ms/HOUR)
+    const m = Math.floor(ms/60000)%60
+    return h ? t('dur_hm')(h,m) : m ? t('dur_m')(m) : t('dur_s')(Math.floor(ms/1000))
   }
-
+  const label = (date:number, options:Intl.DateTimeFormatOptions) =>
+    new Date(date).toLocaleDateString(locale,{ ...options,timeZone:'UTC' })
+  function move(n:number) {
+    const target = iso(shift(n)).slice(0,7)
+    setView(today.startsWith(target) ? '' : target)
+    setSelected('')
+  }
+  const running = started !== null
+  const deviceLabels = {desktop:t('device_desktop'),mobile:t('device_mobile'),tablet:t('device_tablet'),timer:l[1]}
+  const breakdown = Object.entries(deviceLabels).map(([source,name]) => ({
+    name, ms:sum(summarize(rows.filter(r => r[2]===source),lo,hi).days.get(key) ?? [])
+  })).filter(item => item.ms)
   return (
-    <div className="glass-light rounded-2xl p-4 mb-5">
-      {/* Header + range switcher — same control as the daily-earnings chart */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Clock size={14} className="text-accent-light" />
-          <h3 className="text-sm font-semibold text-text">{t('screen_time_title')}</h3>
+    <section className="glass-light rounded-2xl p-4 mb-5">
+      <h3 className="text-sm font-semibold mb-3">{l[0]}</h3>
+      <div className="grid gap-5 md:grid-cols-2 items-center">
+        <div className="rounded-2xl p-3 text-white w-full max-w-sm mx-auto" style={{background:'linear-gradient(145deg,#252429,#121215)'}}>
+          <div className="flex items-center justify-between mb-2 text-sm font-bold capitalize">
+            <button className="p-2" aria-label={iso(shift(-1)).slice(0,7)} onClick={() => move(-1)}><ChevronLeft size={16}/></button>
+            {label(first,{month:'long',year:'numeric'})}
+            <button className="p-2 disabled:opacity-25" aria-label={iso(next).slice(0,7)} disabled={currentMonth} onClick={() => move(1)}><ChevronRight size={16}/></button>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {dates.map((date,i) => {
+              const ms = total(date)
+              const color = ms ? colors[Math.min(4,Math.floor(ms/(2*HOUR)))] : '#ffffff0c'
+              const title = date+' · '+(ms ? duration(ms) : t('no_data'))
+              return <button key={date} title={title} aria-label={title} aria-pressed={key===date}
+                disabled={date>today} onClick={() => setSelected(date)}
+                className="aspect-square rounded-lg font-semibold text-xs transition-colors disabled:opacity-40"
+                style={{background:color,color:ms?'#17171b':'#aaa',outline:key===date?'2px solid white':undefined,outlineOffset:-2}}>
+                {i+1}
+              </button>
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 mt-3 text-[10px] text-white/70">
+            {l[8]}
+            {colors.map((color,i) => <span key={color} className="flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full" style={{background:color}}/>{i*2}{i===4?'+':''}
+            </span>)}
+            <span>· {t('no_data')}</span>
+          </div>
         </div>
-        <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'rgba(0,0,0,0.35)' }}>
-          {RANGES.map(r => (
-            <button
-              key={r.id}
-              onClick={() => setRange(r.id)}
-              aria-pressed={range === r.id}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
-                range === r.id ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
-              }`}
-            >
-              {r.id === 'today' ? t('range_today') : t('range_days')(r.days)}
+        <div className="min-w-0">
+          <div className="flex justify-between items-center gap-2 mb-4 rounded-xl bg-text/5 p-3">
+            <div className="text-xs font-semibold">{l[1]}
+              {running && <div className="tabular-nums text-emerald-400 mt-1">{duration(Math.max(0,now-started))}</div>}
+            </div>
+            <button disabled={busy} onClick={toggle} aria-pressed={running}
+              className="flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50"
+              style={{background:running?colors[0]:colors[4],color:'#151519'}}>
+              {running?<Square size={12}/>:<Play size={12}/>}{running?l[3]:l[2]}
             </button>
-          ))}
+          </div>
+          {error && <p role="status" className="text-xs text-amber-500 mb-3">{l[6]}</p>}
+          <div className="flex justify-between gap-2 mb-4">
+            {[key===today?t('range_today'):label(Date.parse(key),{day:'numeric',month:'short'}),l[4],l[5]].map((name,i) =>
+              <div key={i} className="text-[11px] text-text-muted">{name}
+                <div className="text-text font-bold text-sm tabular-nums">{duration([sum(hours),week,sum(dates.map(total))][i])}</div>
+              </div>)}
+          </div>
+          <div className="flex items-end gap-1 h-16">
+            {hours.map((ms,h) => <div className="flex-1 rounded-sm bg-accent" key={h}
+              title={h+':00 · '+duration(ms)} style={{height:Math.max(3,100*ms/Math.max(HOUR,...hours))+'%',opacity:ms?1:0.15}}/>)}
+          </div>
+          <div className="flex justify-between text-[10px] text-text-muted mb-3">{['00','06','12','18','23'].map(h=><span key={h}>{h}</span>)}</div>
+          {breakdown.map(({name,ms})=><div key={name} className="flex justify-between text-xs py-1"><span>{name}</span><b>{duration(ms)}</b></div>)}
+          {breakdown.length>1 && <p className="text-[10px] text-text-muted mt-1">{l[7]}</p>}
         </div>
       </div>
-
-      <div className="flex flex-col sm:flex-row sm:gap-5">
-        {/* ── Left: total + hour-of-day bars ── */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-baseline gap-2 mb-3">
-            <span className="text-3xl font-bold text-text tabular-nums">
-              {loading && empty ? '—' : fmtDur(totalMs, true)}
-            </span>
-            {peakHour !== null && (
-              <span className="text-[11px] text-text-muted">
-                {t('screen_time_peak')(peakHour)}
-              </span>
-            )}
-          </div>
-
-          <div className="relative">
-            {/* Horizontal guides */}
-            <div className="absolute inset-x-0 top-0 h-28 flex flex-col justify-between pointer-events-none">
-              <div className="border-t border-dashed border-border/70" />
-              <div className="border-t border-dashed border-border/70" />
-              <div className="border-t border-dashed border-border/70" />
-            </div>
-
-            {/* Scale hint — what the tallest bar is worth */}
-            {!empty && (
-              <span className="absolute right-0 -top-4 text-[9px] text-text-muted tabular-nums">
-                {fmtDur(maxHour)}
-              </span>
-            )}
-
-            {/* Bars — one per hour of the day */}
-            <div key={range} className="mb-1.5 flex h-28 items-end gap-[2px] relative z-10">
-              {byHour.map((ms, hour) => {
-                const ratio = ms / maxHour
-                // Anything above zero keeps a sliver of height so a short visit
-                // is still visible next to a long one.
-                const height = ms > 0 ? Math.max(ratio, 0.05) : 0
-                const isNow = range === 'today' && hour === currentHour
-                const strong = ratio > 0.6 || isNow
-
-                return (
-                  <motion.div
-                    key={hour}
-                    title={`${String(hour).padStart(2, '0')}:00 — ${ms > 0 ? fmtDur(ms) : t('no_data')}`}
-                    initial={{ scaleY: 0 }}
-                    animate={{ scaleY: 1 }}
-                    transition={{ delay: hour * 0.02, type: 'spring', stiffness: 100, damping: 12 }}
-                    className="flex-1 rounded-t-sm origin-bottom"
-                    style={{
-                      height: `${height * 100}%`,
-                      minHeight: ms > 0 ? 3 : 0,
-                      background: strong
-                        ? 'linear-gradient(180deg,var(--chart-line-secondary),var(--chart-line-primary))'
-                        : 'var(--chart-scale-02)',
-                      boxShadow: isNow ? '0 0 8px var(--chart-line-secondary)' : undefined,
-                    }}
-                  />
-                )
-              })}
-            </div>
-
-            {/* Hour ticks */}
-            <div className="flex justify-between text-[9px] text-text-muted tabular-nums">
-              {['00', '06', '12', '18', '23'].map(h => <span key={h}>{h}</span>)}
-            </div>
-
-            {empty && !loading && (
-              <p className="absolute inset-x-0 top-9 text-center text-[11px] text-text-muted px-4">
-                {t('screen_time_empty')}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* ── Right: split by device ── */}
-        <div className="w-px bg-white/10 hidden sm:block" />
-        <div className="grid grid-cols-3 gap-2 mt-4 sm:mt-0 sm:flex sm:flex-col sm:justify-center sm:gap-3.5 sm:w-32 shrink-0">
-          {byDevice.length === 0 ? (
-            <p className="col-span-3 text-[11px] text-text-muted text-center sm:text-left">
-              {t('no_data')}
-            </p>
-          ) : (
-            byDevice.map(({ device, ms }, i) => {
-              const Icon = DEVICE_ICON[device]
-              const pct = totalMs > 0 ? Math.round((ms / totalMs) * 100) : 0
-              return (
-                <motion.div
-                  key={device}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.1 + 0.3 }}
-                  className="flex items-center gap-2.5 rounded-xl bg-text/5 px-2 py-2 sm:bg-transparent sm:px-0 sm:py-0"
-                >
-                  <Icon size={16} className="text-accent-light shrink-0" strokeWidth={2.2} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-text tabular-nums leading-tight">
-                      {fmtDur(ms)}
-                    </p>
-                    <p className="text-[9px] text-text-muted truncate">
-                      {t(DEVICE_LABEL_KEY[device])} · {pct}%
-                      {device === thisDevice && ` · ${t('screen_time_now')}`}
-                    </p>
-                  </div>
-                </motion.div>
-              )
-            })
-          )}
-        </div>
-      </div>
-
-      {visits > 0 && (
-        <p className="mt-3 pt-3 border-t border-border/60 text-[11px] text-text-muted">
-          {t('screen_time_visits')(visits)}
-        </p>
-      )}
-    </div>
+    </section>
   )
 }
