@@ -363,6 +363,7 @@ export default function Stats() {
   return (
     <div className="design-wide pb-28 md:pb-9">
       <WorkspacePageHeading title={t('stats_title')} status={`${t('stat_all_time')} · ${fmtUsd(totalUsd)}`} />
+      <ScreenTimeCard />
       <div className="analytics-toolbar">
         <SegmentedControl label={t('stats_period')}
           options={([7, 30, 90, 365] as const).map(value => ({ value, label: value === 365 ? `12 ${t('stat_months_short')}` : t('range_days')(value) }))}
@@ -490,7 +491,7 @@ export default function Stats() {
         </div>
       </div>
         </div>
-        <div className="stats-span-7 stats-grid-widget">
+        <div className="col-span-full stats-grid-widget">
           {topWorkers.length > 0 && (
             <div className="glass-light rounded-2xl p-4">
               <Legend
@@ -512,10 +513,6 @@ export default function Stats() {
               </Legend>
             </div>
           )}
-        </div>
-        <div className="stats-span-5 stats-grid-widget">
-          <ScreenTimeCard />
-
         </div>
         <div className="stats-span-7 stats-grid-widget">
           <div className="glass-light rounded-2xl p-5">
