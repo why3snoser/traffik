@@ -52,6 +52,7 @@ const maxSilver: Goal = {
   color: '#a4acb5',
   imageUrl: '/goals/airpods-max-silver.png',
   alreadyOwned: true,
+  purchasePriceUah: 11000,
   targetAmount: 0,
   savedAmount: 0,
 }
@@ -446,6 +447,9 @@ export const useStore = create<AppState>()((set, get) => ({
           description: oldMac || goal.description === 'iPhone 17 Pro Max · 256GB' ? product.description : goal.description,
         }
       })
+      profile.goals = profile.goals.map(goal => goal.id === maxSilver.id && goal.purchasePriceUah == null
+        ? { ...goal, purchasePriceUah: maxSilver.purchasePriceUah }
+        : goal)
       if (!profile.settings.airPodsMaxAdded) {
         if (!profile.goals.some(goal => goal.id === maxSilver.id || /airpods (pro )?max/i.test(goal.title))) {
           const index = profile.goals.findIndex(goal => goal.id === 'goal-earbuds')

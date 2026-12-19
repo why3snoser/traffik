@@ -82,9 +82,6 @@
   gap: clamp(20px, 4vw, 56px);
 }
 
-.goal-view-layout[data-mirror] { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
-.goal-view-layout[data-mirror] .goal-view-media { grid-row: 1; grid-column: 2; }
-.goal-view-layout[data-mirror] .goal-view-details { grid-row: 1; grid-column: 1; }
 
 .goal-view-media, .goal-view-details { display: grid; min-width: 0; gap: 11px; }
 .goal-view-media .goal-choice-scroll { justify-self: center; }
@@ -245,8 +242,12 @@
 .goal-choice:focus-visible { outline-offset: 0; }
 .goal-choice-active { position: absolute; inset: 0; border-radius: inherit; background: var(--ui-well); pointer-events: none; }
 .goal-choice-label { position: relative; line-height: 1.2; }
-.goal-choice-label .goal-white-heart { filter: drop-shadow(0 1px 2px #40364567); }
-.goal-choice-row[data-emoji] .goal-choice { min-width: 46px; padding-inline: 8px; font-size: 21px; }
+.goal-choice-row[data-icons] .goal-choice { width: 46px; height: 44px; padding: 0; }
+.goal-choice-row[data-icons] .goal-choice-label { display: grid; place-items: center; }
+.goal-choice-row[data-icons] .goal-choice-active { background: var(--ui-button); }
+.goal-choice-row[data-icons] [aria-pressed=true] { color: var(--ui-button-text); }
+.goal-purchase.goal-view-amounts { grid-template-columns: 1fr; }
+.goal-purchase > div { display: flex; justify-content: space-between; align-items: center; }
 .goal-choice-row[data-thumbnails] { border-radius: 16px; }
 .goal-choice-row[data-thumbnails] .goal-choice { min-width: 61px; padding: 5px 7px; border-radius: 12px; font-size: 11px; }
 .goal-choice-thumb { position: relative; display: block; width: 34px; height: 34px; overflow: hidden; border-radius: 7px; background: var(--ui-well); }
@@ -254,8 +255,7 @@
 .goal-choice-play { position: absolute; inset: 0; display: grid; place-items: center; background: #0004; color: #fff; }
 
 @media (max-width: 820px) {
-  .goal-view-layout, .goal-view-layout[data-mirror] { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; }
-  .goal-view-layout[data-mirror] .goal-view-media, .goal-view-layout[data-mirror] .goal-view-details { grid-area: auto; }
+  .goal-view-layout { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; }
   .goal-view-layout, .goal-view-header-inner, .goal-view-footer-inner { width: min(100%, 36rem); }
   .goal-view-header { padding-top: max(9px, env(safe-area-inset-top)); }
   .goal-view-scroll { padding-block: clamp(12px, 2.4vh, 22px); }
@@ -275,66 +275,94 @@
   box-shadow: inset 0 0 0 1px #0002, inset 0 2px 3px #ffffff4d;
 }
 .goal-choice[aria-pressed=true] .goal-swatch { outline: 1px solid var(--ui-text); outline-offset: 2px; }
-.goal-cutout[data-view^="goal-iphone:"] { width: min(96%, 30rem); height: clamp(230px, 44svh, 440px); }
-/* The keyboard photo uses a 1000 × 768 gallery canvas. */
-.goal-cutout[data-view="goal-macbook:keyboard"] img {
-  inset: auto;
-  height: auto;
-  scale: 1.04;
-  clip-path: polygon(5.5% 17%, 94.5% 17%, 94.5% 18.3%, 86% 18.3%, 87.2% 20%,
-    87.2% 84.4%, 86.6% 86%, 85.3% 86.7%, 14.7% 86.7%, 13.4% 86%, 12.8% 84.4%,
-    12.8% 20%, 14% 18.3%, 5.5% 18.3%);
-}
-.goal-cutout[data-view="goal-macbook:keyboard"], .goal-cutout[data-view="goal-airpods-max:side"] {
-  filter: drop-shadow(0 12px 16px #0002);
-}
-.goal-cutout[data-view="goal-macbook:keyboard"] img, .goal-cutout[data-view="goal-airpods-max:side"] img { filter: none; }
-.goal-cutout[data-view="goal-airpods-max:front"] img { scale: 1.16; }
-.goal-cutout[data-view="goal-airpods-max:side"] { width: min(100%, 45svh, 27rem); aspect-ratio: 1; height: auto; }
-.goal-cutout[data-view="goal-airpods-max:side"] img {
-  max-width: none;
-  width: 125%;
-  left: -54.5%;
-  clip-path: inset(0 0 0 68%);
-}
-.goal-bud-stage {
+.goal-choice-row[data-compact] .goal-choice { padding: 0; width: 44px; }
+.goal-choice-row[data-compact] .goal-choice-label { display: none; }
+.goal-choice-row[data-compact] .goal-swatch { width: 22px; height: 22px; }
+
+.product-gallery {
   position: relative;
   isolation: isolate;
-  width: min(72%, 26rem, 45svh);
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(240px, 49svh, 480px);
+  border-radius: var(--design-radius);
+  border: 1px solid var(--ui-rim);
+  background: var(--ui-glass);
+  overflow: clip;
+}
+.product-gallery::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, var(--goal-accent), transparent 68%);
+  opacity: .16;
+  transition: opacity .35s;
+}
+.product-layer {
+  position: absolute;
+  width: min(92%, 50svh, 470px);
+  aspect-ratio: 1;
+  opacity: 1;
+  transition: opacity .32s ease-in-out;
+  filter: drop-shadow(0 14px 14px #0002);
+  pointer-events: none;
+}
+.product-layer[aria-hidden=true] { opacity: 0; }
+.product-layer img { position: absolute; width: 100%; height: 100%; object-fit: contain; max-width: none; }
+[data-product="goal-macbook"] .product-layer { width: min(88%, 62svh, 530px); }
+[data-product="goal-airpods-max"] .product-layer { width: min(94%, 56svh, 518px); }
+[data-product="goal-airpods-max"] img:first-child {
+  width: 100%; height: 80%; top: 7%; left: 3%;
+  clip-path: inset(0 32.5% 0 0);
+  transform: rotate(-10deg);
+  transform-origin: 34% center;
+}
+[data-product="goal-airpods-max"] .max-detail {
+  width: 78%; height: 62.4%; top: 24%; left: 17%;
+  clip-path: inset(0 0 0 68%);
+  transform-origin: 84% center;
+  transform: rotate(9deg);
+}
+.product-gallery[data-product="goal-earbuds"] {
+  width: min(76%, 39svh, 370px);
+  height: auto;
   aspect-ratio: 1;
   justify-self: center;
-  margin-block: clamp(28px, 6vw, 56px);
+  margin-block: clamp(26px, 5svh, 50px);
   border-radius: 50%;
-  background: radial-gradient(circle at 46% 43%, color-mix(in srgb, var(--goal-accent) 18%, var(--ui-glass)), var(--ui-well));
-  box-shadow: inset 0 0 0 1px var(--ui-line);
+  overflow: visible;
 }
 .goal-bud-orbit {
   position: absolute;
   inset: -9%;
   border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--goal-accent) 56%, var(--ui-line-strong));
+  border: 1px dashed color-mix(in srgb, var(--goal-accent) 50%, var(--ui-line-strong));
   border-right-color: var(--ui-line);
 }
-.goal-bud { position: absolute; inset: 0; overflow: clip; filter: drop-shadow(0 14px 16px #0002); }
-.goal-bud img { position: absolute; width: 115%; max-width: none; }
-.goal-bud img[data-side=left] {
-  top: 12%;
-  left: 18%;
+[data-product="goal-earbuds"] .product-layer { width: 100%; overflow: clip; }
+[data-product="goal-earbuds"] img { width: 115%; height: auto; }
+[data-product="goal-earbuds"] [data-side=left] { transform: scaleX(-1); }
+[data-product="goal-earbuds"] [data-side=left] img {
+  top: 12%; left: 18%;
   clip-path: polygon(0 0, 62% 0, 62% 29%, 43% 38%, 43% 74%, 0 74%);
 }
-.goal-bud img[data-side=right] {
-  top: -22%;
-  left: -33%;
+[data-product="goal-earbuds"] [data-side=right] img {
+  top: -22%; left: -33%;
   clip-path: polygon(62% 29%, 100% 29%, 100% 100%, 43% 100%, 43% 38%);
 }
 @media (prefers-reduced-motion: no-preference) {
   .goal-bud-orbit { animation: bud-orbit 28s linear infinite; }
-  .goal-bud img { animation: bud-float 6s ease-in-out infinite; }
 }
 @keyframes bud-orbit { to { rotate: 360deg; } }
-@keyframes bud-float { 50% { translate: 0 -2%; } }
+@media (max-width: 820px) {
+  .product-gallery { height: clamp(190px, 33svh, 330px); }
+  .product-gallery .product-layer { width: min(94%, 35svh, 340px); }
+  [data-product="goal-macbook"] .product-layer { width: min(90%, 43svh, 434px); }
+  [data-product="goal-airpods-max"] .product-layer { width: min(94%, 38svh, 380px); }
+  .product-gallery[data-product="goal-earbuds"] { width: min(68%, 27svh, 270px); margin-block: 24px; }
+  [data-product="goal-earbuds"] .product-layer { width: 100%; }
+}
 @media (max-width: 480px) {
-  .goal-choice-row[data-finishes] .goal-choice { display: grid; gap: 6px; font-size: 12px; padding-inline: 8px; min-height: 54px; }
-  .goal-cutout[data-view^="goal-iphone:"] { height: clamp(180px, 31svh, 300px); }
-  .goal-cutout[data-view="goal-airpods-max:side"] { width: min(100%, 30svh); }
+  .goal-choice-row[data-finishes]:not([data-compact]) .goal-choice { display: grid; gap: 6px; font-size: 12px; padding-inline: 8px; min-height: 54px; }
 }

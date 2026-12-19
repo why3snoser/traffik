@@ -1,3 +1,4 @@
+import { fmtUah } from '@/types'
 import { motion } from 'framer-motion'
 import { ArrowUpRight, Check, Target, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -16,7 +17,9 @@ export function GoalShowcaseCard({ item, onDelete, onOpen }: GoalShowcaseCardPro
   const { goal, saved, target, percent, reached } = item
   const { imageUrl } = getGoalMedia(goal)
   const photo = goal.imageFit === 'cover' || !!goalPortraitStyle(imageUrl)
-  const amount = goal.alreadyOwned ? t('goal_status_reached') : t('goal_saved_of')(goalAmount(saved), goalAmount(target))
+  const amount = goal.alreadyOwned
+    ? goal.purchasePriceUah != null ? fmtUah(goal.purchasePriceUah) : t('goal_status_reached')
+    : t('goal_saved_of')(goalAmount(saved), goalAmount(target))
   return (
     <article className="goal-entry">
       <button type="button" className="goal-entry-open" onClick={onOpen}>

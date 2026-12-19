@@ -90,6 +90,7 @@ export interface GoalVariant {
 
 export interface Goal {
   alreadyOwned?: boolean
+  purchasePriceUah?: number
   id: string
   title: string
   emoji: string

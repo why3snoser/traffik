@@ -3,9 +3,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from 'react-dom'
 import { playSound } from '@/lib/uiSounds'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Play, Target, X } from 'lucide-react'
+import { Headphones, Heart, Laptop, Play, Smartphone, Target, X } from 'lucide-react'
 import { useStore } from '@/store'
-import { rubToUsd } from '@/types'
+import { fmtUah, rubToUsd } from '@/types'
 import { useT } from '@/i18n'
 import { GoalPortrait } from '@/components/GoalPortrait'
 import { GoalWhiteHeart } from '@/components/GoalWhiteHeart'
@@ -20,15 +20,28 @@ type Artwork = GoalImageSource & {
   name: string
 }
 
-type Choice = { id: string; label: string; name?: string; image?: string; video?: string; whiteHeart?: boolean; swatch?: string }
+type Choice = { id: string; label: string; name?: string; image?: string; video?: string; swatch?: string }
 
-function GoalSwitcher({ choices, selected, label, onSelect, thumbnails = false, emoji = false }: {
+function GoalIcon({ id }: { id: string }) {
+  if (id === 'goal-earbuds') return (
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 5a4 4 0 0 0-5 4c0 2 1.2 3.5 3 4v6a1.5 1.5 0 0 0 3 0V6a1 1 0 0 0-1-1Z M9 7h1v4H9"/>
+      <path transform="translate(24 0) scale(-1 1)" d="M8 5a4 4 0 0 0-5 4c0 2 1.2 3.5 3 4v6a1.5 1.5 0 0 0 3 0V6a1 1 0 0 0-1-1Z M9 7h1v4H9"/>
+    </svg>
+  )
+  const Icon = id === 'goal-iphone' ? Smartphone : id === 'goal-macbook' ? Laptop
+    : id === 'goal-airpods-max' ? Headphones : id === BUSINKA_GOAL_ID ? Heart : Target
+  return <Icon size={21} strokeWidth={1.7} aria-hidden="true" />
+}
+
+function GoalSwitcher({ choices, selected, label, onSelect, thumbnails = false, icons = false }: {
   choices: readonly Choice[]
   selected: string
   label: string
   onSelect: (id: string) => void
   thumbnails?: boolean
-  emoji?: boolean
+  icons?: boolean
 }) {
   const id = useId()
   const scroll = useRef<HTMLDivElement>(null)
@@ -49,12 +62,12 @@ function GoalSwitcher({ choices, selected, label, onSelect, thumbnails = false, 
 
   return (
     <div className="goal-choice-scroll scroll-row" ref={scroll} role="group" aria-label={label}>
-      <div className="goal-choice-row" data-finishes={!!choices[0]?.swatch || undefined} data-thumbnails={thumbnails || undefined} data-emoji={emoji || undefined}>
+      <div className="goal-choice-row" data-finishes={!!choices[0]?.swatch || undefined} data-thumbnails={thumbnails || undefined} data-icons={icons || undefined} data-compact={choices.length > 3 && !!choices[0]?.swatch || undefined}>
         {choices.map(choice => {
           const portrait = goalPortraitStyle(choice.image)
           return (
             <button key={choice.id} type="button" aria-label={choice.name ?? choice.label}
-              aria-pressed={selected === choice.id} title={choice.name}
+              aria-pressed={selected === choice.id} title={choice.name ?? choice.label}
               onClick={() => onSelect(choice.id)} className="goal-choice">
               {selected === choice.id && (
                 <motion.span className="goal-choice-active" layoutId={id}
@@ -68,7 +81,7 @@ function GoalSwitcher({ choices, selected, label, onSelect, thumbnails = false, 
                   {choice.video && <span className="goal-choice-play"><Play size={13} fill="currentColor" /></span>}
                 </span>
               )}
-              <span className="goal-choice-label">{choice.whiteHeart ? <GoalWhiteHeart /> : choice.label}</span>
+              <span className="goal-choice-label">{icons ? <GoalIcon id={choice.id} /> : choice.label}</span>
             </button>
           )
         })}
@@ -77,29 +90,29 @@ function GoalSwitcher({ choices, selected, label, onSelect, thumbnails = false, 
   )
 }
 
-function GoalArtwork({ artwork, artworkId, earbuds, fromLeft, reduced }: {
+function ProductGallery({ product, views, selected }: { product: string; views: Choice[]; selected: string }) {
+  const buds = product === 'goal-earbuds'
+  const max = product === 'goal-airpods-max'
+  return (
+    <div className="product-gallery" data-product={product}>
+      {buds && <div className="goal-bud-orbit" aria-hidden="true" />}
+      {views.map(view => (
+        <div key={view.id} className="product-layer" aria-hidden={view.id !== selected} data-side={view.id}>
+          <img src={view.image} alt={view.label} draggable={false} onError={goalImageError} />
+          {max && <img className="max-detail" src={view.image} alt="" draggable={false} />}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function GoalArtwork({ artwork, artworkId, reduced }: {
   artwork: Artwork
   artworkId: string
-  earbuds: boolean
-  fromLeft: boolean
   reduced: boolean
 }) {
   const portrait = goalPortraitStyle(artwork.image)
   const isPhoto = artwork.imageFit === 'cover' || !!portrait
-
-  if (earbuds && artwork.image === '/goals/airpods-pro-pair.png') {
-    return (
-      <div className="goal-bud-stage">
-        <div className="goal-bud-orbit" aria-hidden="true" />
-        <motion.div key={artworkId} className="goal-bud"
-          initial={reduced ? false : { opacity: 0, rotate: fromLeft ? -14 : 14, scale: .87 }}
-          animate={{ opacity: 1, rotate: 0, scale: 1 }}
-          transition={{ duration: .46, ease: [.2, .8, .2, 1] }}>
-          <img data-side={fromLeft ? 'left' : 'right'} src={artwork.image} alt={artwork.name} draggable={false} />
-        </motion.div>
-      </div>
-    )
-  }
 
   const format = artwork.video ? 'video' : isPhoto ? 'photo' : 'product'
   return (
@@ -172,22 +185,20 @@ export default function GoalView({ goalId }: { goalId: string }) {
   const variant = variants.find(option => option.id === variantId) ?? variants[0]
   const image = variant?.image ?? imageUrl
   const title = current.id === 'goal-earbuds' ? current.title : variant?.title ?? current.title
-  const phone = current.id === 'goal-iphone'
+  const hasFinishes = ['goal-iphone', 'goal-airpods-max', 'goal-macbook'].includes(current.id) && !current.variants?.length
   const angles = ['front', 'keyboard', 'side', 'left', 'right']
   const choices = variants.map(view => {
     const index = angles.indexOf(view.id)
     return {
       ...view,
       label: ['goal-earbuds', 'goal-airpods-max', 'goal-macbook'].includes(current.id) && index >= 0 ? t('goal_angles')[index] : view.label,
-      swatch: phone ? view.color : undefined,
+      swatch: hasFinishes ? view.color : undefined,
     }
   })
-  const description = phone && variant ? [variant.label, current.description?.replace(/^Silver · /, '')].filter(Boolean).join(' · ')
+  const description = hasFinishes && variant ? [variant.label, current.description?.replace(/^Silver( · |$)/, '')].filter(Boolean).join(' · ')
     : current.id === 'goal-earbuds' ? current.description : variant?.description ?? current.description
   const color = variant?.color ?? current.color ?? '#777777'
   const earbuds = current.id === 'goal-earbuds'
-  const mirrored = earbuds || current.id === 'goal-airpods-max' || current.id === 'goal-macbook'
-  const mirror = mirrored && (earbuds ? variant?.id === 'right' : !!variant && variant === variants[1])
   const thumbnails = variants.some(option => !!goalPortraitStyle(option.image) || !!option.video)
   const whiteHeart = current.id === BUSINKA_GOAL_ID
 
@@ -226,9 +237,11 @@ export default function GoalView({ goalId }: { goalId: string }) {
         </header>
 
         <div ref={scroller} className="goal-view-scroll">
-          <div className="goal-view-layout" data-mirror={mirror || undefined}>
-            <motion.div className="goal-view-media" layout={mirrored && !reduced ? 'position' : false}>
-              <GoalArtwork
+          <div className="goal-view-layout">
+            <div className="goal-view-media">
+              {variant && (hasFinishes || (earbuds && image === '/goals/airpods-pro-pair.png')) ? (
+                <ProductGallery key={current.id} product={current.id} views={choices} selected={variant.id} />
+              ) : <GoalArtwork
                 artwork={{
                   image, name: variant?.video ? variant.label : title, video: variant?.video, emoji: current.emoji,
                   imageFit: variant?.imageFit ?? current.imageFit,
@@ -236,18 +249,15 @@ export default function GoalView({ goalId }: { goalId: string }) {
                   imageScale: variant ? undefined : current.imageScale,
                 }}
                 artworkId={variant ? `${current.id}:${variant.id}` : current.id}
-                earbuds={earbuds}
-                fromLeft={!mirror}
                 reduced={reduced}
-              />
-              {variant && !mirrored && (
+              />}
+              {variant && (
                 <GoalSwitcher choices={choices} selected={variant.id} label={current.title}
                   thumbnails={thumbnails} onSelect={selectView} />
               )}
-            </motion.div>
+            </div>
 
             <motion.section key={current.id} className="goal-view-details"
-              layout={mirrored && !reduced ? 'position' : false}
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: .29, ease: [0.2, .8, .2, 1] }}>
@@ -270,6 +280,11 @@ export default function GoalView({ goalId }: { goalId: string }) {
                   <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: percent / 100 }}
                     transition={{ duration: reduced ? 0 : .68, ease: [0.16, 1, 0.3, 1] }} />
                 </div>
+                {current.alreadyOwned && current.purchasePriceUah != null && (
+                  <dl className="goal-view-amounts goal-purchase">
+                    <div><dt>{t('goal_paid')}</dt><dd>{fmtUah(current.purchasePriceUah)}</dd></div>
+                  </dl>
+                )}
                 {!current.alreadyOwned && <dl className="goal-view-amounts">
                   <div><dt>{t('goal_collected')}</dt><dd>{goalAmount(saved)}</dd></div>
                   <div><dt>{t('goal_kicker')}</dt><dd>{goalAmount(target)}</dd></div>
@@ -282,12 +297,9 @@ export default function GoalView({ goalId }: { goalId: string }) {
 
         <footer className="goal-view-footer">
           <div className="goal-view-footer-inner">
-            {mirrored && variant && (
-              <GoalSwitcher choices={choices} selected={variant.id} label={current.title} onSelect={selectView} />
-            )}
             <GoalSwitcher choices={goals.map(goal => ({
-              id: goal.id, label: goal.emoji, name: goal.title, whiteHeart: goal.id === BUSINKA_GOAL_ID,
-            }))} selected={current.id} label={t('goals_header')} onSelect={selectGoal} emoji />
+              id: goal.id, label: goal.title, name: goal.title,
+            }))} selected={current.id} label={t('goals_header')} onSelect={selectGoal} icons />
           </div>
         </footer>
       </motion.div>

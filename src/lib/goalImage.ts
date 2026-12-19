@@ -80,7 +80,7 @@ export function getGoalMedia(goal?: Goal): { imageUrl?: string; variants: GoalVa
   const saved = goal?.variants ?? []
   if (goal && !saved.length) {
     const views = productViews[goal.id]
-    if (views && goal.imageUrl === views[0].image) {
+    if (views && (goal.imageUrl === views[0].image || (goal.id === 'goal-airpods-max' && goal.imageUrl === '/goals/airpods-max-silver.png'))) {
       return {
         imageUrl: goal.imageUrl,
         variants: views.map(view => ({
@@ -216,11 +216,14 @@ const productViews: Record<string, ProductView[]> = {
     { id: 'orange', label: 'Cosmic Orange', image: '/goals/iphone-17-max-orange.png', color: '#e48142' },
   ],
   'goal-macbook': [
-    { id: 'front', label: 'Front', image: '/goals/macbook-m2-silver.png', color: '#a5b4bf' },
-    { id: 'keyboard', label: 'Keyboard', image: '/goals/macbook-m2-keyboard.png', color: '#a5b4bf' },
+    { id: 'silver', label: 'Silver', image: '/goals/macbook-m2-silver.png', color: '#bbc2cc' },
+    { id: 'gray', label: 'Space Gray', image: '/goals/macbook-m2-gray.png', color: '#73747a' },
   ],
   'goal-airpods-max': [
-    { id: 'front', label: 'Front', image: '/goals/airpods-max-silver.png', color: '#acb6bc' },
-    { id: 'side', label: 'Side', image: '/goals/airpods-max-views.png', color: '#acb6bc' },
+    { id: 'silver', label: 'Silver', image: '/goals/airpods-max-views.png', color: '#d9dadd' },
+    { id: 'gray', label: 'Space Gray', image: '/goals/max-space-gray.png', color: '#515157' },
+    { id: 'blue', label: 'Sky Blue', image: '/goals/max-sky-blue.png', color: '#8cb4d4' },
+    { id: 'green', label: 'Green', image: '/goals/max-green.png', color: '#a7c3ac' },
+    { id: 'pink', label: 'Pink', image: '/goals/max-pink.png', color: '#e48a8a' },
   ],
 }
