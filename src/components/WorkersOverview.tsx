@@ -174,7 +174,7 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
       </div>
 
       <div className="dashboard-board">
-        <section className="dashboard-metrics" aria-label={t('stats_overview')}>
+        <section key={scope} className="dashboard-metrics" aria-label={t('stats_overview')}>
           <Metric tone="featured" label={t('fin_total_income')} value={currency(totalUsd)} href="/finance" link={t('fin_history')}
             context={fmtUah(usdToUah(totalUsd, toUah))} />
           <Metric tone="white" label={t('stats_today')} value={currency(todayUsd)} href="/stats" link={t('fin_analytics')}

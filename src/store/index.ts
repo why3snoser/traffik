@@ -286,7 +286,7 @@ interface AppState {
   openedGoalId: string | null
   setOpenedGoalId: (id: string | null) => void
 
-  setWorkerAvatar: (workerId: string, url: string) => Promise<void>
+  setAvatar: (key: string, url: string) => Promise<boolean>
 
   setAppleIdForCity: (anketaId: string, cityId: string, appleId: AppleIdEntry) => Promise<void>
   removeAppleIdFromCity: (anketaId: string, cityId: string) => Promise<void>
@@ -712,16 +712,19 @@ export const useStore = create<AppState>()((set, get) => ({
   setOpenedGoalId: (id) => set({ openedGoalId: id }),
 
   // ── Worker avatars ───────────────────────────────────────────────────
-  setWorkerAvatar: async (workerId, url) => {
-    set(s => {
-      const avatars = { ...(s.profile.workerAvatars ?? {}), [workerId]: url }
-      const newProfile = { ...s.profile, workerAvatars: avatars }
-      saveProfile(newProfile)
-      return {
-        profile: newProfile,
-        workers: s.workers.map(w => w.id === workerId ? { ...w, avatarUrl: url } : w),
-      }
-    })
+  setAvatar: async (key, url) => {
+    // Worker IDs keep their existing keys. Other entities use namespaced keys.
+    const profile = get().profile
+    const avatars = { ...profile.workerAvatars }
+    if (url) avatars[key] = url
+    else delete avatars[key]
+    const { error } = await saveProfile({ ...profile, workerAvatars: avatars })
+    if (error) return false
+    set(s => ({
+      profile: { ...s.profile, workerAvatars: avatars },
+      workers: s.workers.map(w => w.id === key ? { ...w, avatarUrl: url || undefined } : w),
+    }))
+    return true
   },
 
   // ── Apple ID for premium ───────────────────────────────────────────────

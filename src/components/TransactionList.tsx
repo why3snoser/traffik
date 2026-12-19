@@ -73,7 +73,7 @@ export function TransactionList({ entries, workerMap, r2u, u2ua, onOpenWorker }:
               <th scope="col" className="num">{t('finance_share')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="content-sequence">
             {rows.map(row => {
               const label = profitLabels[row.entry.type]
               return (

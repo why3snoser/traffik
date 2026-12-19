@@ -30,7 +30,7 @@ export function AnketaLocations({ layout, onLayoutChange, children, grouped = fa
           })}
         </div>
       </div>
-      <div className={grouped ? 'grid gap-5' : `grid gap-3 ${grid ? 'lg:auto-rows-fr lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
+      <div data-layout={layout} className={grouped ? 'content-sequence grid gap-5' : `content-sequence grid gap-3 ${grid ? 'lg:auto-rows-fr lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
         {children}
       </div>
     </section>

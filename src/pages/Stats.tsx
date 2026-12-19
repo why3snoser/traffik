@@ -356,7 +356,7 @@ export default function Stats() {
         </button>
       </div>
 
-      <section className="stats-metrics stagger" aria-label={t('stats_overview')}>
+      <section key={dailyRange} className="stats-metrics stagger" aria-label={t('stats_overview')}>
         {cards.map(({ key, label, value, variation, detail }, index) => (
           <article key={key} className={index === 0 ? 'metric-tile metric-tile-featured' : 'metric-tile'}>
             <h2 className="metric-title">{label}</h2>

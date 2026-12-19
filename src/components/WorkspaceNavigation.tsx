@@ -1,3 +1,4 @@
+import { Avatar } from '@/components/Avatar'
 import { playSound } from '@/lib/uiSounds'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUpRight, BarChart3, Gem, Moon, Search, Sun, UserRound, Users, Wallet, X } from 'lucide-react'
@@ -174,9 +175,6 @@ function WorkspaceSearch() {
   )
 }
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toLocaleUpperCase()
-}
 
 function playNavigationSound(event: React.MouseEvent<HTMLAnchorElement>) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -238,7 +236,7 @@ export function WorkspacePageHeading({ title, status, children }: { title: strin
   )
 }
 
-export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
+export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; toggleTheme: (button: HTMLElement) => void }) {
   const t = useT()
   const { pathname } = useLocation()
   const current = pathname.replace(/\/+$/, '') || '/'
@@ -264,7 +262,7 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
         <WorkspaceTabs active={active} />
         <div className="workspace-toolbar-actions">
           <WorkspaceSearch />
-          <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={() => { playSound('toggle'); toggleTheme() }}>
+          <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={event => { playSound('toggle'); toggleTheme(event.currentTarget) }}>
             <ThemeIcon size={18} strokeWidth={1.6} aria-hidden="true" />
             <span className="workspace-dock-label" aria-hidden="true">{themeLabel}</span>
           </button>
@@ -275,7 +273,7 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
             <div className="workspace-team">
               {workers.slice(0, 3).map(worker => (
                 <Link key={worker.id} to={`/workers/${worker.id}`} title={worker.name} aria-label={worker.name} className="workspace-avatar">
-                  {worker.avatarUrl ? <img src={worker.avatarUrl} alt="" /> : initials(worker.name)}
+                  <Avatar avatarKey={worker.id} />
                 </Link>
               ))}
               {workers.length > 3 && (
@@ -286,7 +284,7 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
             </div>
           )}
           <Link to="/profile" className="workspace-avatar workspace-avatar-profile" aria-label={t('nav_profile')} title={profile.name}>
-            {initials(profile.name) || <UserRound size={17} aria-hidden="true" />}
+            <Avatar avatarKey="account:self" />
           </Link>
         </div>
       </header>

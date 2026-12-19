@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { listenForWidgetSounds } from '@/lib/uiSounds'
 import { MotionConfig } from 'framer-motion'
 import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import { WorkspaceNavigation } from '@/components/WorkspaceNavigation'
@@ -37,6 +39,36 @@ export default function App() {
       return false
     }
   })
+
+  useEffect(listenForWidgetSounds, [])
+
+  function changeTheme(next: boolean, trigger: HTMLElement) {
+    if (next === dark) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDark(next)
+      return
+    }
+
+    const root = document.documentElement
+    if (!document.startViewTransition) {
+      root.classList.add('theme-fade')
+      setDark(next)
+      window.setTimeout(() => root.classList.remove('theme-fade'), 360)
+      return
+    }
+
+    const rect = trigger.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    root.style.setProperty('--theme-origin', x + 'px ' + y + 'px')
+    root.style.setProperty('--theme-radius', Math.ceil(radius) + 'px')
+    const transition = document.startViewTransition(() => {
+      flushSync(() => setDark(next))
+    })
+    // A second click or a background tab may skip the reveal.
+    void transition.ready.catch(() => {})
+  }
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
@@ -96,7 +128,7 @@ export default function App() {
       <div className="min-h-dvh">
         <div className="design-mesh" aria-hidden="true"><i /><i /><i /></div>
         <div className="design-content">
-          <WorkspaceNavigation dark={dark} toggleTheme={() => setDark(value => !value)} />
+          <WorkspaceNavigation dark={dark} toggleTheme={button => changeTheme(!dark, button)} />
           <DesignPage key={location.pathname}>
             <Routes>
               <Route path="/" element={<Workers />} />
@@ -108,7 +140,7 @@ export default function App() {
               <Route path="/anketas/:id" element={<AnketaDetail />} />
               <Route path="/anketas/:id/edit" element={<AnketaForm />} />
               <Route path="/finance" element={<Finance />} />
-              <Route path="/profile" element={<Profile dark={dark} setDark={setDark} />} />
+              <Route path="/profile" element={<Profile dark={dark} setDark={changeTheme} />} />
               <Route path="/stats" element={<Stats />} />
             </Routes>
           </DesignPage>

@@ -1,7 +1,9 @@
+import { Avatar } from '@/components/Avatar'
 import { ChevronRight } from 'lucide-react'
 import { useT } from '@/i18n'
 
-export function AnketaListCard({ name, age, cityCount, caption, onOpen }: {
+export function AnketaListCard({ id, name, age, cityCount, caption, onOpen }: {
+  id: string
   name: string
   age?: number | null
   cityCount: number
@@ -13,7 +15,7 @@ export function AnketaListCard({ name, age, cityCount, caption, onOpen }: {
     <button type="button" onClick={onOpen}
       className="glass-light neon-hover flex items-center gap-3 rounded-2xl p-4 text-left transition-transform active:scale-[0.98]">
       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent-glow" aria-hidden="true">
-        <span className="gradient-text text-base font-bold">{Array.from(name.trim())[0]?.toLocaleUpperCase()}</span>
+        <Avatar avatarKey={'anketa:' + id} />
       </div>
       <div className="min-w-0 flex-1 break-words">
         <p className="font-semibold text-text">{name}{age ? `, ${age}` : ''}</p>

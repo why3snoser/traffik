@@ -1,3 +1,5 @@
+import { Avatar, AvatarField } from '@/components/Avatar'
+import { playSound } from '@/lib/uiSounds'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, TrendingUp, User, Trash2, Edit3 } from 'lucide-react'
 import { useStore } from '@/store'
@@ -18,11 +20,13 @@ export default function WorkerDetail() {
   const t = useT()
   const locale = INTL_LOCALE[useLang()]
   const profitLabels = useProfitLabels()
-  const { workers, anketas, profits, deleteWorker, updateWorker, setWorkerAvatar, profile } = useStore()
+  const { workers, anketas, profits, deleteWorker, updateWorker, setAvatar, profile } = useStore()
   const [tab, setTab] = useState<'anketas' | 'profits'>('anketas')
   const [editOpen, setEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
   const [editAvatar, setEditAvatar] = useState('')
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
 
   const worker = workers.find(w => w.id === id)
@@ -60,7 +64,7 @@ export default function WorkerDetail() {
 
   return (
     <div className="pb-28 md:pb-8 w-full lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-6 lg:content-start lg:grid-rows-[auto_1fr]">
-      <div className="lg:row-span-2 mb-5">
+      <div className="lg:row-span-2 mb-5 content-sequence">
         <div className="flex items-center gap-3 mb-5">
           <button aria-label={t('go_back')} onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-accent/40">
             <ArrowLeft size={18} />
@@ -70,6 +74,7 @@ export default function WorkerDetail() {
             aria-label={t('form_edit_profile')}
             onClick={() => {
               setEditName(worker.name)
+              setAvatarFailed(false)
               setEditAvatar(profile.workerAvatars?.[worker.id] ?? '')
               setEditOpen(true)
             }}
@@ -87,9 +92,7 @@ export default function WorkerDetail() {
             clipped by `#root { overflow-x: clip }`. This is the worker's own page,
             so the name wraps rather than truncating — there is vertical room. */}
         <div className="flex items-center gap-4 mb-5">
-          {worker.avatarUrl && (
-            <img src={worker.avatarUrl} alt="" className="size-16 shrink-0 rounded-2xl border border-border bg-card object-cover" />
-          )}
+          <Avatar editable avatarKey={worker.id} className="size-16 rounded-2xl" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="design-heading min-w-0 break-words text-2xl font-bold text-text tracking-tight">{worker.name}</h1>
@@ -125,14 +128,14 @@ export default function WorkerDetail() {
 
       <div className="flex gap-1 mb-4 lg:self-start p-1 rounded-2xl bg-text/5 border border-border/70">
         {(['anketas', 'profits'] as const).map(tab_key => (
-          <button key={tab_key} onClick={() => setTab(tab_key)}
+          <button key={tab_key} aria-pressed={tab === tab_key} onClick={() => { if (tab !== tab_key) playSound('toggle'); setTab(tab_key) }}
             className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${tab === tab_key ? 'btn-gradient' : 'text-text-muted hover:text-text'}`}>
             {tab_key === 'anketas' ? t('tab_profiles')(myAnketas.length) : t('tab_profits')(myProfits.length)}
           </button>
         ))}
       </div>
 
-      <div className="min-w-0 lg:self-start">
+      <div key={tab} className="min-w-0 lg:self-start content-sequence">
         {tab === 'anketas' && (
           <>
             <LiveSoftProfiles key={worker.id} workerId={worker.id} />
@@ -149,7 +152,7 @@ export default function WorkerDetail() {
             ) : (
               <div className="flex flex-col gap-2 stagger">
                 {myAnketas.map(anketa => (
-                  <AnketaListCard key={anketa.id} name={anketa.name} age={anketa.age}
+                  <AnketaListCard key={anketa.id} id={anketa.id} name={anketa.name} age={anketa.age}
                     cityCount={anketa.cities.length} caption={anketa.telegram}
                     onOpen={() => navigate(`/anketas/${anketa.id}`)} />
                 ))}
@@ -199,19 +202,29 @@ export default function WorkerDetail() {
           user back to the grid. That route is gone; this edits in place. */}
       <BottomSheet
         open={editOpen}
-        onClose={() => setEditOpen(false)}
+        onClose={() => { if (!avatarBusy) setEditOpen(false) }}
         title={t('form_edit_profile')}
         maxWidth="md"
         centerOnDesktop
         footer={
           <button
             onClick={async () => {
-              if (!editName.trim()) return
-              await updateWorker(worker.id, { name: editName.trim() })
-              await setWorkerAvatar(worker.id, editAvatar.trim())
-              setEditOpen(false)
+              if (!editName.trim() || avatarBusy) return
+              setAvatarBusy(true)
+              try {
+                if (editAvatar.trim() !== (worker.avatarUrl ?? '') && !await setAvatar(worker.id, editAvatar.trim())) {
+                  setAvatarFailed(true)
+                  return
+                }
+                if (worker.name !== editName.trim()) await updateWorker(worker.id, { name: editName.trim() })
+                setEditOpen(false)
+              } catch {
+                setAvatarFailed(true)
+              } finally {
+                setAvatarBusy(false)
+              }
             }}
-            disabled={!editName.trim()}
+            disabled={!editName.trim() || avatarBusy}
             className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40 shadow-glow">
             {t('save')}
           </button>
@@ -220,9 +233,10 @@ export default function WorkerDetail() {
         <input type="text" value={editName} onChange={e => setEditName(e.target.value)}
           placeholder={t('workers_name_placeholder')}
           className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors mb-3" />
-        <input type="url" value={editAvatar} onChange={e => setEditAvatar(e.target.value)}
-          placeholder={t('avatar_optional_placeholder')}
-          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors text-sm" />
+        <fieldset disabled={avatarBusy}>
+          <AvatarField value={editAvatar} onChange={setEditAvatar} onBusy={setAvatarBusy} />
+          {avatarFailed && <p className="mt-2 text-sm text-danger" role="alert">{t('avatar_save_error')}</p>}
+        </fieldset>
       </BottomSheet>
     </div>
   )

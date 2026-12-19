@@ -49,7 +49,7 @@ function Confetti({ active }: { active: boolean }) {
 const GOAL_EMOJIS = ['📱', '💻', '🚗', '✈️', '👟', '⌚', '🏠', '🎮', '💎', '🔥']
 const GOAL_COLORS = ['#7c5cfc', '#22d3a5', '#fbbf24', '#ff5f7e', '#60a5fa', '#f472b6']
 
-export default function Profile({ dark, setDark }: { dark: boolean; setDark: (dark: boolean) => void }) {
+export default function Profile({ dark, setDark }: { dark: boolean; setDark: (dark: boolean, button: HTMLElement) => void }) {
   const t = useT()
   const [section, setSection] = useState<'overview' | 'balance' | 'goals'>('overview')
   const { profile, profits, anketas, addGoal, deleteGoal, updateSettings, addAppleId, importAppleIds, removeAppleId, setOpenedGoalId } = useStore()

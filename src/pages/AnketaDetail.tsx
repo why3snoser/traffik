@@ -1,3 +1,4 @@
+import { Avatar } from '@/components/Avatar'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Edit3, Trash2, Phone, Key, Calendar, Wifi, WifiOff, ClipboardList, Monitor, Mail, Link2, Unlink, Plus, Import, ImagePlus, Video, Play, Download, Loader2, Trash2 as Trash, Check } from 'lucide-react'
 import { useStore } from '@/store'
@@ -225,9 +226,7 @@ export default function AnketaDetail() {
 
         {/* Avatar + info */}
         <div className="flex items-center gap-4 mb-1">
-          <div className="w-16 h-16 rounded-2xl bg-accent-glow border border-accent/20 flex items-center justify-center">
-            <span className="text-2xl font-bold gradient-text">{anketa.name.charAt(0)}</span>
-          </div>
+          <Avatar editable avatarKey={'anketa:' + anketa.id} className="size-16 rounded-2xl" />
           <div>
             <div className="flex items-center gap-1">
               <button onClick={() => copy(anketa.name, 'name')} className="text-left">

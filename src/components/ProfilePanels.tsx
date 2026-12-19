@@ -1,3 +1,4 @@
+import { Avatar } from '@/components/Avatar'
 import { playSound, setSoundsEnabled, soundsEnabled } from '@/lib/uiSounds'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -25,7 +26,7 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
   operationCount: number
   levelInfo: ReturnType<typeof getLevelInfo>
   dark: boolean
-  setDark: (dark: boolean) => void
+  setDark: (dark: boolean, button: HTMLElement) => void
   onOpenCard: () => void
   onEditRates: () => void
   onOpenGoal: (id: string) => void
@@ -34,7 +35,6 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
   const [soundOn, setSoundOn] = useState(soundsEnabled)
   const SoundIcon = soundOn ? Volume2 : VolumeX
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
-  const initials = profile.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase()
   const goals = profile.goals.filter(goal => Number.isFinite(goal.targetAmount) && goal.targetAmount > 0)
   const goal = goals.find(goal => goal.targetAmount > income.totalUsd) ?? goals[0]
   const saved = goal ? Math.min(goal.targetAmount, Math.max(0, income.totalUsd)) : 0
@@ -46,7 +46,7 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
       <div className="profile-overview-column">
         <section className="dashboard-panel profile-personal">
           <header className="profile-personal-head">
-            <span className="profile-initials" aria-hidden="true">{initials || 'T'}</span>
+            <Avatar editable avatarKey="account:self" className="profile-initials" />
             <div className="profile-personal-title">
               <h2>{profile.name}</h2>
               <p>{t('level_label')} {levelInfo.level}</p>
@@ -106,7 +106,7 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
           </header>
           <div className="profile-setting-row">
             <p>{t('profile_theme')}</p>
-            <SegmentedControl value={dark ? 'dark' : 'light'} onChange={value => setDark(value === 'dark')} label={t('profile_theme')}
+            <SegmentedControl value={dark ? 'dark' : 'light'} onChange={(value, button) => setDark(value === 'dark', button)} label={t('profile_theme')}
               options={[{ value: 'light', label: t('profile_light') }, { value: 'dark', label: t('profile_dark') }]} />
           </div>
           <div className="profile-setting-row">

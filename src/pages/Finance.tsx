@@ -51,7 +51,7 @@ export default function Finance() {
   return (
     <div className="design-wide pb-28 md:pb-9">
       <WorkspacePageHeading title={t('nav_finance')} status={entries.length === profits.length ? t('fin_records')(profits.length) : `${t('matches_count')} · ${entries.length} / ${profits.length}`} />
-      <section className="finance-metrics">
+      <section className="finance-metrics content-sequence">
         {[
           { id: 'all', label: t('fin_total_income') },
           { id: 'day', label: t('stats_today') },
@@ -98,7 +98,7 @@ export default function Finance() {
           </button>
         )}
         {entries.length > 0 ? (
-          <TransactionList entries={entries} workerMap={workerMap} r2u={r2u} u2ua={u2ua} onOpenWorker={id => navigate(`/workers/${id}`)} />
+          <TransactionList key={period} entries={entries} workerMap={workerMap} r2u={r2u} u2ua={u2ua} onOpenWorker={id => navigate(`/workers/${id}`)} />
         ) : (
           <div className="workspace-table-shell">
             <p className="worker-directory-empty" role="status">{profits.length ? t('finance_no_results') : t('fin_empty')}</p>

@@ -1,3 +1,4 @@
+import { Avatar, syncAvatarKey } from '@/components/Avatar'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, User } from 'lucide-react'
@@ -33,7 +34,7 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
 
   return (
     <div className="w-full pb-28 md:px-8 md:pb-8">
-      <header className={`mx-auto mb-5 px-4 pt-6 md:px-0 ${ANKETA_DETAIL_COLUMN}`}>
+      <header className={`content-enter mx-auto mb-5 px-4 pt-6 md:px-0 ${ANKETA_DETAIL_COLUMN}`}>
         <Link to={workerPath} aria-label={worker?.name || t('nav_workers')}
           className="mb-5 flex size-9 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:border-accent/40 hover:text-text">
           <ArrowLeft size={18} aria-hidden="true" />
@@ -43,7 +44,7 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
       </header>
 
       {profiles.length > 0 ? (
-        <div className="flex flex-col items-center gap-4 px-4 md:px-0">
+        <div className="content-enter flex flex-col items-center gap-4 px-4 md:px-0">
           {premiumIssue && premiumIssue !== 'loading' && <p className={`${ANKETA_DETAIL_COLUMN} text-sm text-text-muted`} role="status">
             {t(premiumIssue === 'setup' ? 'soft_premium_setup' : 'soft_premium_unavailable')}
           </p>}
@@ -51,14 +52,12 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
             {groups.map(group => (
               <section key={group.name.toLocaleLowerCase()} className="min-w-0">
                 <div className="mb-3 flex min-w-0 items-center gap-3 px-1">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-accent/20 bg-accent-glow" aria-hidden="true">
-                    <span className="text-lg font-bold gradient-text">{Array.from(group.name.trim())[0]?.toLocaleUpperCase()}</span>
-                  </div>
+                  <Avatar editable avatarKey={syncAvatarKey(workerId, group.name)} className="size-11 rounded-xl" />
                   <h2 className="design-heading min-w-0 break-words text-base font-bold text-text">
                     {group.name}{group.age != null && <span>, {group.age}</span>}
                   </h2>
                 </div>
-                <div className={`grid gap-3 ${layout === 'grid' ? 'lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
+                <div className={`content-sequence grid gap-3 ${layout === 'grid' ? 'lg:grid-cols-[repeat(auto-fit,minmax(23rem,1fr))]' : ''}`}>
                   {group.profiles.map(profile => (
                     <LiveSoftLocationCard key={profile.id} profile={profile} layout={layout}
                       premiumReady={premiumReady} premiumMarked={marked.has(profile.id)}
@@ -70,7 +69,7 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
           </AnketaLocations>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center gap-3 py-12 text-text-muted" role="status">
+        <div key={status} className="content-sequence flex flex-col items-center justify-center gap-3 py-12 text-text-muted" role="status">
           <User size={32} aria-hidden="true" />
           <p className="text-sm">{message}</p>
           {status !== 'loading' && lastCheck && (

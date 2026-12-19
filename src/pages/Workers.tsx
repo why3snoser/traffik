@@ -1,3 +1,4 @@
+import { Avatar, AvatarField, AvatarEditor } from '@/components/Avatar'
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, Pencil, Search, Users } from 'lucide-react'
@@ -16,7 +17,7 @@ export default function Workers() {
   const profits = useStore(s => s.profits)
   const addWorker = useStore(s => s.addWorker)
   const refreshWorkers = useStore(s => s.refreshWorkers)
-  const setWorkerAvatar = useStore(s => s.setWorkerAvatar)
+  const saveAvatar = useStore(s => s.setAvatar)
   const { rubToUsd: fromRub, usdToUah: toUah } = useStore(s => s.profile.settings)
   const navigate = useNavigate()
   const t = useT()
@@ -24,8 +25,8 @@ export default function Workers() {
   const [showAdd, setShowAdd] = useState(false)
   const [name, setName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
-  const [editAvatarId, setEditAvatarId] = useState<string | null>(null)
-  const [editAvatarUrl, setEditAvatarUrl] = useState('')
+  const [avatarEditor, setAvatarEditor] = useState<{ id: string; failedPhoto?: string } | null>(null)
+  const [readingPhoto, setReadingPhoto] = useState(false)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortOrder>('income')
 
@@ -46,16 +47,17 @@ export default function Workers() {
   }, [refreshWorkers])
 
   const handleAdd = async () => {
-    if (!name.trim() || savingRef.current) return
+    if (!name.trim() || savingRef.current || readingPhoto) return
     savingRef.current = true
     setSaving(true)
     try {
       const worker = await addWorker(name.trim(), DEFAULT_WORKER_EMOJI)
-      if (avatarUrl.trim()) await setWorkerAvatar(worker.id, avatarUrl.trim())
+      const photoSaved = !avatarUrl.trim() || await saveAvatar(worker.id, avatarUrl.trim()).catch(() => false)
       setName('')
       setAvatarUrl('')
       setShowAdd(false)
-      navigate(`/workers/${worker.id}`)
+      if (photoSaved) navigate(`/workers/${worker.id}`)
+      else setAvatarEditor({ id: worker.id, failedPhoto: avatarUrl })
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -140,7 +142,7 @@ export default function Workers() {
                       <td>
                         <Link to={`/workers/${worker.id}`} className="worker-directory-link">
                           <span className="workspace-avatar" aria-hidden="true">
-                            {worker.avatarUrl ? <img src={worker.avatarUrl} alt="" loading="lazy" /> : worker.emoji || DEFAULT_WORKER_EMOJI}
+                            <Avatar avatarKey={worker.id} />
                           </span>
                           <strong>{worker.name}</strong>
                           <WorkerRankBadge totalUah={uah} />
@@ -158,7 +160,7 @@ export default function Workers() {
                           className="worker-directory-edit"
                           aria-label={`${t('avatar_edit')} (${worker.name})`}
                           title={t('avatar_edit')}
-                          onClick={() => { setEditAvatarId(worker.id); setEditAvatarUrl(worker.avatarUrl ?? '') }}
+                          onClick={() => setAvatarEditor({ id: worker.id })}
                         >
                           <Pencil size={14} aria-hidden="true" />
                         </button>
@@ -172,43 +174,16 @@ export default function Workers() {
         </div>
       </section>
 
-      <BottomSheet
-        open={editAvatarId !== null}
-        onClose={() => setEditAvatarId(null)}
-        title={t('avatar_title')}
-        maxWidth="md"
-        sideOnDesktop
-        footer={(
-          <button
-            type="button"
-            onClick={async () => {
-              if (editAvatarId) await setWorkerAvatar(editAvatarId, editAvatarUrl.trim())
-              setEditAvatarId(null)
-            }}
-            className="w-full btn-gradient rounded-2xl py-3.5 font-semibold"
-          >
-            {t('save')}
-          </button>
-        )}
-      >
-        {editAvatarUrl && (
-          <div className="w-20 h-20 rounded-2xl overflow-hidden mx-auto mb-4">
-            <img src={editAvatarUrl} alt="" className="w-full h-full object-cover" />
-          </div>
-        )}
-        <input type="url" value={editAvatarUrl} onChange={e => setEditAvatarUrl(e.target.value)}
-          aria-label={t('avatar_url_placeholder')} placeholder={t('avatar_url_placeholder')}
-          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:border-accent/50 text-sm" />
-      </BottomSheet>
+      {avatarEditor && <AvatarEditor avatarKey={avatarEditor.id} failedPhoto={avatarEditor.failedPhoto} onClose={() => setAvatarEditor(null)} />}
 
       <BottomSheet
         open={showAdd}
-        onClose={() => setShowAdd(false)}
+        onClose={() => { if (!readingPhoto && !saving) setShowAdd(false) }}
         title={t('workers_new')}
         maxWidth="md"
         sideOnDesktop
         footer={(
-          <button type="button" onClick={handleAdd} disabled={!name.trim() || saving}
+          <button type="button" onClick={handleAdd} disabled={!name.trim() || saving || readingPhoto}
             className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40">
             {saving ? '…' : t('workers_create')}
           </button>
@@ -218,9 +193,9 @@ export default function Workers() {
           onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleAdd() }}
           aria-label={t('workers_name_placeholder')} placeholder={t('workers_name_placeholder')}
           className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:border-accent/50 mb-3" />
-        <input type="url" value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)}
-          aria-label={t('avatar_optional_placeholder')} placeholder={t('avatar_optional_placeholder')}
-          className="w-full glass-light rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:border-accent/50 text-sm" />
+        <fieldset disabled={readingPhoto || saving}>
+          <AvatarField value={avatarUrl} onChange={setAvatarUrl} onBusy={setReadingPhoto} />
+        </fieldset>
       </BottomSheet>
     </div>
   )

@@ -1,3 +1,4 @@
+import { Avatar, syncAvatarKey } from '@/components/Avatar'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -21,9 +22,7 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
         </Link>
         {profile ? (
           <div className="mb-1 flex items-center gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent-glow" aria-hidden="true">
-              <span className="gradient-text text-2xl font-bold">{Array.from(profile.name.trim())[0]?.toLocaleUpperCase()}</span>
-            </div>
+            <Avatar editable avatarKey={syncAvatarKey(workerId, profile.name)} className="size-16 rounded-2xl" />
             <h2 className="design-heading min-w-0 break-words text-xl font-bold text-text">
               {profile.name}{profile.age != null && <span>, {profile.age}</span>}
             </h2>

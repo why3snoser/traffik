@@ -98,7 +98,37 @@ body {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
-.animate-page-in { animation: pageEnter .26s var(--design-ease) backwards; }
+.animate-page-in { animation: pageEnter .36s ease-out backwards; }
+
+@keyframes themeReveal {
+  from { clip-path: circle(0 at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}
+@keyframes contentEnter {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root), ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+  ::view-transition-new(root) { animation: themeReveal .68s cubic-bezier(.42, 0, .25, 1) both; }
+  html:active-view-transition * { transition-duration: 0s !important; }
+  .theme-fade, .theme-fade * {
+    transition: background-color .32s ease, border-color .32s ease, color .32s ease, fill .32s ease;
+  }
+  .content-enter, .design-section-heading, .profile-overview-grid, .profile-card-workspace {
+    animation: contentEnter .44s var(--design-enter) backwards;
+  }
+  .content-sequence > :nth-child(-n+7) {
+    animation: contentEnter .46s var(--design-enter) backwards;
+  }
+  .content-sequence > :nth-child(2) { animation-delay: 55ms; }
+  .content-sequence > :nth-child(3) { animation-delay: 95ms; }
+  .content-sequence > :nth-child(n+4):nth-child(-n+7) { animation-delay: 135ms; }
+}
+
 
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(100%); }
@@ -319,4 +349,13 @@ button:is(.w-9, .w-10, .w-11):is(.h-9, .h-10, .h-11):has(> svg:only-child) {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout="grid"] { animation: contentEnter .36s var(--design-enter) backwards; }
+  [data-layout="list"] { animation: listEnter .36s var(--design-enter) backwards; }
+}
+@keyframes listEnter {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
 }
