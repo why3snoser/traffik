@@ -23,7 +23,6 @@ export function soundsEnabled() {
 export function playSound(name: keyof typeof effects) {
   if (!enabled) return
   const audio = effects[name]
-  audio.volume = 0.35
   audio.currentTime = 0
   void audio.play().catch(() => {
     // Playback may be blocked by browser policy.
