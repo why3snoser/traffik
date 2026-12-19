@@ -232,6 +232,7 @@ const T = {
     goal_completed: 'Completed!',
     // Goal showcase (card + fullscreen view)
     goal_kicker: 'Goal',
+    goal_angles: ["Front","Keyboard","Side","Left","Right"],
     goal_open: 'Open',
     goal_close: 'Close',
     goal_status_reached: 'Reached',
@@ -579,6 +580,7 @@ const T = {
     goal_pct_remaining: (pct: string, rem: string) => `${pct}%  залишилось ${rem}`,
     goal_completed: 'Виконано!',
     goal_kicker: 'Ціль',
+    goal_angles: ["Спереду","Клавіатура","Збоку","Лівий","Правий"],
     goal_open: 'Відкрити',
     goal_close: 'Закрити',
     goal_status_reached: 'Досягнута',
@@ -913,6 +915,7 @@ const T = {
     goal_pct_remaining: (pct: string, rem: string) => `${pct}%  осталось ${rem}`,
     goal_completed: 'Выполнено!',
     goal_kicker: 'Цель',
+    goal_angles: ["Спереди","Клавиатура","Сбоку","Левый","Правый"],
     goal_open: 'Открыть',
     goal_close: 'Закрыть',
     goal_status_reached: 'Достигнута',

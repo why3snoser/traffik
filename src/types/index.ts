@@ -89,6 +89,7 @@ export interface GoalVariant {
 }
 
 export interface Goal {
+  alreadyOwned?: boolean
   id: string
   title: string
   emoji: string
@@ -104,6 +105,7 @@ export interface Goal {
 }
 
 export interface Settings {
+  airPodsMaxAdded?: boolean
   rubToUsd: number      // e.g. 90
   usdToUah: number      // e.g. 43.70
   language: 'en' | 'uk' | 'ru'

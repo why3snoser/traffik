@@ -223,7 +223,7 @@
   padding: 3px;
   border: 1px solid var(--ui-line);
   border-radius: 999px;
-  background: var(--dock-bg);
+  background: var(--ui-glass);
   box-shadow: var(--ui-shadow);
 }
 
@@ -243,7 +243,7 @@
 }
 .goal-choice:hover, .goal-choice[aria-pressed='true'] { color: var(--ui-text); }
 .goal-choice:focus-visible { outline-offset: 0; }
-.goal-choice-active { position: absolute; inset: 0; border-radius: inherit; background: var(--dock-active); pointer-events: none; }
+.goal-choice-active { position: absolute; inset: 0; border-radius: inherit; background: var(--ui-well); pointer-events: none; }
 .goal-choice-label { position: relative; line-height: 1.2; }
 .goal-choice-label .goal-white-heart { filter: drop-shadow(0 1px 2px #40364567); }
 .goal-choice-row[data-emoji] .goal-choice { min-width: 46px; padding-inline: 8px; font-size: 21px; }
@@ -264,4 +264,77 @@
   .goal-artwork-photo { width: min(100%, 14rem, 34svh); }
   .goal-cutout { width: min(88%, 24rem); height: clamp(142px, 28svh, 265px); }
   .goal-view-description { font-size: 14px; }
+}
+
+.goal-choice-row[data-finishes] .goal-choice { display: flex; align-items: center; gap: 7px; }
+.goal-swatch {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0002, inset 0 2px 3px #ffffff4d;
+}
+.goal-choice[aria-pressed=true] .goal-swatch { outline: 1px solid var(--ui-text); outline-offset: 2px; }
+.goal-cutout[data-view^="goal-iphone:"] { width: min(96%, 30rem); height: clamp(230px, 44svh, 440px); }
+/* The keyboard photo uses a 1000 × 768 gallery canvas. */
+.goal-cutout[data-view="goal-macbook:keyboard"] img {
+  inset: auto;
+  height: auto;
+  scale: 1.04;
+  clip-path: polygon(5.5% 17%, 94.5% 17%, 94.5% 18.3%, 86% 18.3%, 87.2% 20%,
+    87.2% 84.4%, 86.6% 86%, 85.3% 86.7%, 14.7% 86.7%, 13.4% 86%, 12.8% 84.4%,
+    12.8% 20%, 14% 18.3%, 5.5% 18.3%);
+}
+.goal-cutout[data-view="goal-macbook:keyboard"], .goal-cutout[data-view="goal-airpods-max:side"] {
+  filter: drop-shadow(0 12px 16px #0002);
+}
+.goal-cutout[data-view="goal-macbook:keyboard"] img, .goal-cutout[data-view="goal-airpods-max:side"] img { filter: none; }
+.goal-cutout[data-view="goal-airpods-max:front"] img { scale: 1.16; }
+.goal-cutout[data-view="goal-airpods-max:side"] { width: min(100%, 45svh, 27rem); aspect-ratio: 1; height: auto; }
+.goal-cutout[data-view="goal-airpods-max:side"] img {
+  max-width: none;
+  width: 125%;
+  left: -54.5%;
+  clip-path: inset(0 0 0 68%);
+}
+.goal-bud-stage {
+  position: relative;
+  isolation: isolate;
+  width: min(72%, 26rem, 45svh);
+  aspect-ratio: 1;
+  justify-self: center;
+  margin-block: clamp(28px, 6vw, 56px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 43%, color-mix(in srgb, var(--goal-accent) 18%, var(--ui-glass)), var(--ui-well));
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+.goal-bud-orbit {
+  position: absolute;
+  inset: -9%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--goal-accent) 56%, var(--ui-line-strong));
+  border-right-color: var(--ui-line);
+}
+.goal-bud { position: absolute; inset: 0; overflow: clip; filter: drop-shadow(0 14px 16px #0002); }
+.goal-bud img { position: absolute; width: 115%; max-width: none; }
+.goal-bud img[data-side=left] {
+  top: 12%;
+  left: 18%;
+  clip-path: polygon(0 0, 62% 0, 62% 29%, 43% 38%, 43% 74%, 0 74%);
+}
+.goal-bud img[data-side=right] {
+  top: -22%;
+  left: -33%;
+  clip-path: polygon(62% 29%, 100% 29%, 100% 100%, 43% 100%, 43% 38%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .goal-bud-orbit { animation: bud-orbit 28s linear infinite; }
+  .goal-bud img { animation: bud-float 6s ease-in-out infinite; }
+}
+@keyframes bud-orbit { to { rotate: 360deg; } }
+@keyframes bud-float { 50% { translate: 0 -2%; } }
+@media (max-width: 480px) {
+  .goal-choice-row[data-finishes] .goal-choice { display: grid; gap: 6px; font-size: 12px; padding-inline: 8px; min-height: 54px; }
+  .goal-cutout[data-view^="goal-iphone:"] { height: clamp(180px, 31svh, 300px); }
+  .goal-cutout[data-view="goal-airpods-max:side"] { width: min(100%, 30svh); }
 }

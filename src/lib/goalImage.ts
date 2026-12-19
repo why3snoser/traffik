@@ -1,4 +1,3 @@
-import earbud from './earbud.svg'
 import type { CSSProperties } from 'react'
 import type { Goal, GoalVariant } from '@/types'
 
@@ -79,8 +78,19 @@ const angelinaMedia: Pick<GoalVariant, 'id' | 'label' | 'image' | 'video'>[] = [
 
 export function getGoalMedia(goal?: Goal): { imageUrl?: string; variants: GoalVariant[] } {
   const saved = goal?.variants ?? []
+  if (goal && !saved.length) {
+    const views = productViews[goal.id]
+    if (views && goal.imageUrl === views[0].image) {
+      return {
+        imageUrl: goal.imageUrl,
+        variants: views.map(view => ({
+          ...view, title: goal.title, description: goal.description ?? '',
+        })),
+      }
+    }
+  }
   if (goal?.id === 'goal-earbuds') {
-    const local = (url?: string) => !url || /^https:\/\/ik\.imagekit\.io\/kqmrslzuq\/SOUND\/(left|right)-earbud\.png/.test(url) ? earbud : url
+    const local = (url?: string) => !url || /^https:\/\/ik\.imagekit\.io\/kqmrslzuq\/SOUND\/(left|right)-earbud\.png/.test(url) ? '/goals/airpods-pro-pair.png' : url
     return {
       imageUrl: local(goal.imageUrl),
       variants: saved.map(variant => ({ ...variant, image: local(variant.image) })),
@@ -195,4 +205,22 @@ export function goalImageError(event: { currentTarget: HTMLImageElement }) {
   image.src = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#92928c" stroke-width="4"><circle cx="50" cy="50" r="34"/><circle cx="50" cy="50" r="22"/><circle cx="50" cy="50" r="9"/></svg>'
   )
+}
+
+type ProductView = Pick<GoalVariant, 'id' | 'label' | 'image' | 'color'>
+
+const productViews: Record<string, ProductView[]> = {
+  'goal-iphone': [
+    { id: 'silver', label: 'Silver', image: '/goals/iphone-17-max-silver.png', color: '#b9c1ca' },
+    { id: 'blue', label: 'Deep Blue', image: '/goals/iphone-17-max-blue.png', color: '#465878' },
+    { id: 'orange', label: 'Cosmic Orange', image: '/goals/iphone-17-max-orange.png', color: '#e48142' },
+  ],
+  'goal-macbook': [
+    { id: 'front', label: 'Front', image: '/goals/macbook-m2-silver.png', color: '#a5b4bf' },
+    { id: 'keyboard', label: 'Keyboard', image: '/goals/macbook-m2-keyboard.png', color: '#a5b4bf' },
+  ],
+  'goal-airpods-max': [
+    { id: 'front', label: 'Front', image: '/goals/airpods-max-silver.png', color: '#acb6bc' },
+    { id: 'side', label: 'Side', image: '/goals/airpods-max-views.png', color: '#acb6bc' },
+  ],
 }

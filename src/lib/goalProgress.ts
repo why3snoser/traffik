@@ -4,6 +4,9 @@ import type { Goal } from '@/types'
 export function allocateGoals(goals: readonly Goal[], incomeUsd: number) {
   let available = Number.isFinite(incomeUsd) ? Math.max(0, Math.round(incomeUsd * 100)) : 0
   return goals.map(goal => {
+    if (goal.alreadyOwned) {
+      return { goal, target: 0, saved: 0, remaining: 0, reached: true, percent: 100 }
+    }
     const cents = Math.round(goal.targetAmount * 100)
     const target = Number.isSafeInteger(cents) && cents > 0 ? cents : 0
     const saved = Math.min(target, available)

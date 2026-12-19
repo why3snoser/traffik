@@ -44,6 +44,18 @@ function saveWS(d: PersistedWS) {
 
 const DEFAULT_SETTINGS = { rubToUsd: 90, usdToUah: 43.70, language: 'en' as const }
 
+const maxSilver: Goal = {
+  id: 'goal-airpods-max',
+  title: 'AirPods Max',
+  description: 'Silver',
+  emoji: '🎧',
+  color: '#a4acb5',
+  imageUrl: '/goals/airpods-max-silver.png',
+  alreadyOwned: true,
+  targetAmount: 0,
+  savedAmount: 0,
+}
+
 const DEFAULT_GOALS: Goal[] = [
   {
     id: 'goal-iphone',
@@ -51,10 +63,9 @@ const DEFAULT_GOALS: Goal[] = [
     emoji: '📱',
     targetAmount: 1300,
     savedAmount: 0,
-    color: '#7c5cfc',
-    imageUrl: '/goals/iphone-17-cutout.png?v=2',
-    imageScale: 1.42,
-    description: 'iPhone 17 Pro Max · 256GB',
+    color: '#aab3be',
+    imageUrl: '/goals/iphone-17-max-silver.png',
+    description: 'Silver · 256 GB',
   },
   {
     id: 'goal-macbook',
@@ -63,9 +74,8 @@ const DEFAULT_GOALS: Goal[] = [
     targetAmount: 3200,
     savedAmount: 0,
     color: '#60a5fa',
-    imageUrl: '/goals/macbook-pro-16.png?v=2',
-    imageScale: 1.15,
-    description: 'MacBook Pro 16 · M4 Max · 48GB · 1TB',
+    imageUrl: '/goals/macbook-m2-silver.png',
+    description: 'Silver · M2 Pro · 32 GB RAM · 1 TB',
   },
   {
     id: 'goal-earbuds',
@@ -74,7 +84,7 @@ const DEFAULT_GOALS: Goal[] = [
     targetAmount: 300,
     savedAmount: 0,
     color: '#22d3a5',
-    imageUrl: 'https://ik.imagekit.io/kqmrslzuq/SOUND/right-earbud.png',
+    imageUrl: '/goals/airpods-pro-pair.png',
     description: 'AirPods Pro · Spatial Audio · Active Noise Cancellation',
     variants: [
       {
@@ -82,7 +92,7 @@ const DEFAULT_GOALS: Goal[] = [
         label: 'Left',
         title: 'Spatial Anchor',
         description: 'The primary node for binaural synchronization. Handles low-latency transmission and anchors the spatial audio soundstage.',
-        image: 'https://ik.imagekit.io/kqmrslzuq/SOUND/left-earbud.png',
+        image: '/goals/airpods-pro-pair.png',
         color: '#3b82f6',
       },
       {
@@ -90,11 +100,12 @@ const DEFAULT_GOALS: Goal[] = [
         label: 'Right',
         title: 'Vocal Clarity',
         description: 'Optimized for high-frequency detail and voice pickup. Contains the beamforming microphone array for crystal clear calls.',
-        image: 'https://ik.imagekit.io/kqmrslzuq/SOUND/right-earbud.png',
+        image: '/goals/airpods-pro-pair.png',
         color: '#10b981',
       },
     ],
   },
+  maxSilver,
   {
     id: BUSINKA_GOAL_ID,
     title: BUSINKA_GOAL_TITLE,
@@ -213,7 +224,7 @@ const DEFAULT_PROFILE: UserProfile = {
   xp: 0,
   totalEarned: 0,
   goals: DEFAULT_GOALS,
-  settings: DEFAULT_SETTINGS,
+  settings: { ...DEFAULT_SETTINGS, airPodsMaxAdded: true },
   appleIds: DEFAULT_APPLE_IDS,
 }
 
@@ -423,6 +434,24 @@ export const useStore = create<AppState>()((set, get) => ({
             seen.add(g.id)
             return true
           })
+      }
+      // Update stock product cards without replacing custom photos or budget amounts.
+      profile.goals = profile.goals.map(goal => {
+        const oldPhone = goal.id === 'goal-iphone' && goal.imageUrl?.split('?')[0] === '/goals/iphone-17-cutout.png'
+        const oldMac = goal.id === 'goal-macbook' && goal.imageUrl?.split('?')[0] === '/goals/macbook-pro-16.png'
+        if (!oldPhone && !oldMac) return goal
+        const product = DEFAULT_GOALS.find(item => item.id === goal.id)!
+        return {
+          ...goal, imageUrl: product.imageUrl, imageScale: undefined,
+          description: oldMac || goal.description === 'iPhone 17 Pro Max · 256GB' ? product.description : goal.description,
+        }
+      })
+      if (!profile.settings.airPodsMaxAdded) {
+        if (!profile.goals.some(goal => goal.id === maxSilver.id || /airpods (pro )?max/i.test(goal.title))) {
+          const index = profile.goals.findIndex(goal => goal.id === 'goal-earbuds')
+          profile.goals.splice(index < 0 ? profile.goals.length : index + 1, 0, maxSilver)
+        }
+        profile.settings = { ...profile.settings, airPodsMaxAdded: true }
       }
       // Persist healed counter (and any goal patches) back to the DB
       await saveProfile(profile)
