@@ -1,3 +1,4 @@
+import { MemoryAlbum } from './MemoryAlbum'
 import { allocateGoals, goalAmount } from '@/lib/goalProgress'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -202,6 +203,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
   const swap = earbuds && !reduced ? 'position' : false
   const thumbnails = variants.some(option => !!goalPortraitStyle(option.image) || !!option.video)
   const whiteHeart = current.id === BUSINKA_GOAL_ID
+  const album = whiteHeart && variants.length > 0
 
   const { saved, target, remaining, percent, reached } = item
 
@@ -219,7 +221,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
   }
 
   return createPortal(
-    <dialog ref={dialog} className="goal-view" aria-label={title}
+    <dialog ref={dialog} className="goal-view" data-album={album || undefined} aria-label={album ? current.title : title}
       style={{ '--goal-accent': color } as CSSProperties}
       onCancel={event => { event.preventDefault(); setClosing(true) }}>
       <motion.div className="goal-view-shell"
@@ -238,62 +240,64 @@ export default function GoalView({ goalId }: { goalId: string }) {
         </header>
 
         <div ref={scroller} className="goal-view-scroll">
-          <div className="goal-view-layout" data-right={earbuds && variant?.id === 'right' || undefined}>
-            <motion.div className="goal-view-media" layout={swap} transition={{ layout: { duration: .42, ease: [.25, .8, .25, 1] } }}>
-              {variant && (hasFinishes || (earbuds && image === '/goals/airpods-pro-pair.png')) ? (
-                <ProductGallery key={current.id} product={current.id} views={choices} selected={variant.id} />
-              ) : <GoalArtwork
-                artwork={{
-                  image, name: variant?.video ? variant.label : title, video: variant?.video, emoji: current.emoji,
-                  imageFit: variant?.imageFit ?? current.imageFit,
-                  imagePosition: variant?.imagePosition ?? current.imagePosition,
-                  imageScale: variant ? undefined : current.imageScale,
-                }}
-                artworkId={variant ? `${current.id}:${variant.id}` : current.id}
-                reduced={reduced}
-              />}
-              {variant && !earbuds && (
-                <GoalSwitcher choices={choices} selected={variant.id} label={current.title}
-                  thumbnails={thumbnails} onSelect={selectView} />
-              )}
-            </motion.div>
-
-            <motion.section layout={swap} key={current.id} className="goal-view-details"
-              initial={reduced ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: .29, ease: [0.2, .8, .2, 1], layout: { duration: .42, ease: [.25, .8, .25, 1] } }}>
-              <p className="goal-view-status" data-reached={reached || undefined}>
-                <i aria-hidden="true" />{t(reached ? 'goal_status_reached' : 'goal_status_active')}
-              </p>
-              <h1 className="goal-view-title">
-                <span>{title}</span>{whiteHeart && <GoalWhiteHeart />}
-              </h1>
-              {description && <p className="goal-view-description">{description}</p>}
-
-              <div className="goal-view-progress">
-                <div className="goal-view-progress-head">
-                  <h2>{t('goal_feat_progress')}</h2>
-                  <strong>{Math.round(percent)}%</strong>
-                </div>
-                <div className="goal-view-progress-track" role="progressbar" aria-label={t('goal_feat_progress')}
-                  aria-valuenow={Math.round(percent)}
-                  aria-valuetext={current.alreadyOwned ? t('goal_status_reached') : t('goal_saved_of')(goalAmount(saved), goalAmount(target))}>
-                  <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: percent / 100 }}
-                    transition={{ duration: reduced ? 0 : .68, ease: [0.16, 1, 0.3, 1] }} />
-                </div>
-                {current.alreadyOwned && current.purchasePriceUsd != null && (
-                  <dl className="goal-view-amounts goal-purchase">
-                    <div><dt>{t('goal_paid')}</dt><dd>{fmtUsd(current.purchasePriceUsd)}</dd></div>
-                  </dl>
+          {album ? <MemoryAlbum item={item} frames={variants} /> : (
+            <div className="goal-view-layout" data-right={earbuds && variant?.id === 'right' || undefined}>
+              <motion.div className="goal-view-media" layout={swap} transition={{ layout: { duration: .42, ease: [.25, .8, .25, 1] } }}>
+                {variant && (hasFinishes || (earbuds && image === '/goals/airpods-pro-pair.png')) ? (
+                  <ProductGallery key={current.id} product={current.id} views={choices} selected={variant.id} />
+                ) : <GoalArtwork
+                  artwork={{
+                    image, name: variant?.video ? variant.label : title, video: variant?.video, emoji: current.emoji,
+                    imageFit: variant?.imageFit ?? current.imageFit,
+                    imagePosition: variant?.imagePosition ?? current.imagePosition,
+                    imageScale: variant ? undefined : current.imageScale,
+                  }}
+                  artworkId={variant ? `${current.id}:${variant.id}` : current.id}
+                  reduced={reduced}
+                />}
+                {variant && !earbuds && (
+                  <GoalSwitcher choices={choices} selected={variant.id} label={current.title}
+                    thumbnails={thumbnails} onSelect={selectView} />
                 )}
-                {!current.alreadyOwned && <dl className="goal-view-amounts">
-                  <div><dt>{t('goal_collected')}</dt><dd>{goalAmount(saved)}</dd></div>
-                  <div><dt>{t('goal_kicker')}</dt><dd>{goalAmount(target)}</dd></div>
-                  <div><dt>{t('goal_feat_remaining')}</dt><dd>{goalAmount(remaining)}</dd></div>
-                </dl>}
-              </div>
-            </motion.section>
-          </div>
+              </motion.div>
+
+              <motion.section layout={swap} key={current.id} className="goal-view-details"
+                initial={reduced ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: .29, ease: [0.2, .8, .2, 1], layout: { duration: .42, ease: [.25, .8, .25, 1] } }}>
+                <p className="goal-view-status" data-reached={reached || undefined}>
+                  <i aria-hidden="true" />{t(reached ? 'goal_status_reached' : 'goal_status_active')}
+                </p>
+                <h1 className="goal-view-title">
+                  <span>{title}</span>{whiteHeart && <GoalWhiteHeart />}
+                </h1>
+                {description && <p className="goal-view-description">{description}</p>}
+
+                <div className="goal-view-progress">
+                  <div className="goal-view-progress-head">
+                    <h2>{t('goal_feat_progress')}</h2>
+                    <strong>{Math.round(percent)}%</strong>
+                  </div>
+                  <div className="goal-view-progress-track" role="progressbar" aria-label={t('goal_feat_progress')}
+                    aria-valuenow={Math.round(percent)}
+                    aria-valuetext={current.alreadyOwned ? t('goal_status_reached') : t('goal_saved_of')(goalAmount(saved), goalAmount(target))}>
+                    <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: percent / 100 }}
+                      transition={{ duration: reduced ? 0 : .68, ease: [0.16, 1, 0.3, 1] }} />
+                  </div>
+                  {current.alreadyOwned && current.purchasePriceUsd != null && (
+                    <dl className="goal-view-amounts goal-purchase">
+                      <div><dt>{t('goal_paid')}</dt><dd>{fmtUsd(current.purchasePriceUsd)}</dd></div>
+                    </dl>
+                  )}
+                  {!current.alreadyOwned && <dl className="goal-view-amounts">
+                    <div><dt>{t('goal_collected')}</dt><dd>{goalAmount(saved)}</dd></div>
+                    <div><dt>{t('goal_kicker')}</dt><dd>{goalAmount(target)}</dd></div>
+                    <div><dt>{t('goal_feat_remaining')}</dt><dd>{goalAmount(remaining)}</dd></div>
+                  </dl>}
+                </div>
+              </motion.section>
+            </div>
+          )}
         </div>
 
         <footer className="goal-view-footer">
