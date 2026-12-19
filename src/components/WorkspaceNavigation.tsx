@@ -1,3 +1,4 @@
+import { playSound } from '@/lib/uiSounds'
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUpRight, BarChart3, Gem, Moon, Search, Sun, UserRound, Users, Wallet, X } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -52,6 +53,7 @@ function WorkspaceSearch() {
     setQuery('')
     setPosition(0)
     panel.showModal()
+    playSound('open')
     input.current?.focus()
     setOpen(true)
   }, [])
@@ -73,6 +75,7 @@ function WorkspaceSearch() {
   }, [open])
 
   function select(href: string) {
+    playSound('navigate')
     pendingHref.current = href
     dialog.current?.close()
   }
@@ -175,6 +178,11 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toLocaleUpperCase()
 }
 
+function playNavigationSound(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (event.currentTarget.href !== location.href) playSound('navigate')
+}
+
 function WorkspaceTabs({ active }: { active?: string }) {
   const t = useT()
   const track = useRef<HTMLDivElement>(null)
@@ -209,7 +217,7 @@ function WorkspaceTabs({ active }: { active?: string }) {
     <nav className="workspace-tabs" aria-label={t('nav_workspace')}>
       <div ref={track} className="workspace-tabs-track">
         {sections.map(({ href, label }) => (
-          <Link key={href} to={href} className="workspace-tab" aria-current={href === active ? 'page' : undefined}>
+          <Link key={href} to={href} onClick={playNavigationSound} className="workspace-tab" aria-current={href === active ? 'page' : undefined}>
             {t(label)}
           </Link>
         ))}
@@ -285,13 +293,13 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
         {dockSections.map(({ href, label, icon: Icon }, index) => (
           <Fragment key={href}>
             {index === 3 && <span className="workspace-dock-divider" aria-hidden="true" />}
-            <Link to={href} className="workspace-dock-item" aria-label={t(label)} aria-current={href === active ? 'location' : undefined}>
+            <Link to={href} onClick={playNavigationSound} className="workspace-dock-item" aria-label={t(label)} aria-current={href === active ? 'location' : undefined}>
               <Icon size={17} strokeWidth={1.65} aria-hidden="true" />
               <span className="workspace-dock-label" aria-hidden="true">{t(label)}</span>
             </Link>
           </Fragment>
         ))}
-        <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={toggleTheme}>
+        <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={() => { playSound('toggle'); toggleTheme() }}>
           <ThemeIcon size={16} strokeWidth={1.65} aria-hidden="true" />
           <span className="workspace-dock-label" aria-hidden="true">{themeLabel}</span>
         </button>

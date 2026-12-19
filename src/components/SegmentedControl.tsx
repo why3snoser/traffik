@@ -1,3 +1,4 @@
+import { playSound } from '@/lib/uiSounds'
 import { useId } from 'react'
 import { motion } from 'framer-motion'
 
@@ -16,7 +17,10 @@ export function SegmentedControl<T extends string | number>({
       {options.map(option => {
         const active = option.value === value
         return (
-          <button key={option.value} type="button" aria-pressed={active} onClick={() => onChange(option.value)}>
+          <button key={option.value} type="button" aria-pressed={active} onClick={() => {
+            if (!active) playSound('toggle')
+            onChange(option.value)
+          }}>
             {active && (
               <motion.span
                 layoutId={`segment-${id}`}

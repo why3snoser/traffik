@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { playSound, setSoundsEnabled, soundsEnabled } from '@/lib/uiSounds'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, CreditCard as CardIcon, Settings } from 'lucide-react'
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, CreditCard as CardIcon, Settings, Volume2, VolumeX } from 'lucide-react'
 import { CreditCard } from '@/components/CreditCard'
 import { MiniSpark } from '@/components/DashboardCharts'
 import { LanguageSelector } from '@/components/LanguageSelector'
@@ -30,6 +31,8 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
   onOpenGoal: (id: string) => void
 }) {
   const t = useT()
+  const [soundOn, setSoundOn] = useState(soundsEnabled)
+  const SoundIcon = soundOn ? Volume2 : VolumeX
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
   const initials = profile.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase()
   const goals = profile.goals.filter(goal => Number.isFinite(goal.targetAmount) && goal.targetAmount > 0)
@@ -90,7 +93,17 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
 
       <div className="profile-overview-column">
         <section className="dashboard-panel profile-appearance">
-          <header className="dashboard-panel-head"><h2>{t('profile_nav_appearance')}</h2></header>
+          <header className="dashboard-panel-head">
+            <h2>{t('profile_nav_appearance')}</h2>
+            <button type="button" className="profile-icon-button" aria-pressed={soundOn}
+              title={t('ui_sounds')} aria-label={t('ui_sounds')}
+              onClick={() => {
+                setSoundsEnabled(!soundOn)
+                setSoundOn(!soundOn)
+              }}>
+              <SoundIcon size={17} aria-hidden="true" />
+            </button>
+          </header>
           <div className="profile-setting-row">
             <p>{t('profile_theme')}</p>
             <SegmentedControl value={dark ? 'dark' : 'light'} onChange={value => setDark(value === 'dark')} label={t('profile_theme')}
@@ -105,7 +118,7 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
           <header className="dashboard-panel-head">
             <h2>{t('settings_title')}</h2>
             <div className="dashboard-panel-actions">
-              <button type="button" className="profile-icon-button" onClick={onEditRates} aria-label={t('settings_title')}>
+              <button type="button" className="profile-icon-button" onClick={() => { playSound('open'); onEditRates() }} aria-label={t('settings_title')}>
                 <Settings size={17} aria-hidden="true" />
               </button>
             </div>

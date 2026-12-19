@@ -1,3 +1,4 @@
+import { playSound } from '@/lib/uiSounds'
 import { Delta, MiniSpark, seriesColors, usdFormat } from '@/components/DashboardCharts'
 import { WorkspacePageHeading } from '@/components/WorkspaceNavigation'
 ﻿import { SegmentedControl } from '@/components/SegmentedControl'
@@ -368,7 +369,7 @@ export default function Stats() {
         <SegmentedControl label={t('stats_period')}
           options={([7, 30, 90, 365] as const).map(value => ({ value, label: value === 365 ? `12 ${t('stat_months_short')}` : t('range_days')(value) }))}
           value={dailyRange} onChange={setDailyRange} />
-        <button type="button" role="switch" aria-checked={compare} className="analytics-compare" onClick={() => setCompare(value => !value)}>
+        <button type="button" role="switch" aria-checked={compare} className="analytics-compare" onClick={() => { playSound('toggle'); setCompare(value => !value) }}>
           <span className="analytics-switch" aria-hidden="true" />
           {t('stats_compare_period')}
         </button>
