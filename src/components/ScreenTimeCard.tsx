@@ -9,7 +9,20 @@ const labels = {
   ru: ['Время работы','Ручной таймер','Старт','Стоп','За 7 дней','За месяц','Нет синхронизации. Данные могут быть неполными.','Совпадающее время учтено один раз','Считает время даже после закрытия сайта, пока не нажмёшь «Стоп».'],
   uk: ['Час роботи','Ручний таймер','Старт','Стоп','За 7 днів','За місяць','Немає синхронізації. Дані можуть бути неповними.','Збіги часу враховано один раз','Рахує час навіть після закриття сайту, доки не натиснеш «Стоп».'],
 }
-const colors = ['#f36b59','#448d80','#49b57d','#81eaae','#eab05b']
+const levels = [
+  { from: 0, label: '<4', color: '#c98279', tint: 38 },
+  { from: 4, label: '4', color: '#b3a799', tint: 32 },
+  { from: 5, label: '5–6', color: '#93ad97', tint: 42 },
+  { from: 7, label: '7', color: '#65a28b', tint: 54 },
+  { from: 8, label: '8+', color: '#329477', tint: 66 },
+] as const
+const feedback = {
+  en: ['Short day', 'Steady', 'Good', 'Great', 'Excellent'],
+  uk: ['Короткий день', 'Нормально', 'Добре', 'Супер', 'Чудово'],
+  ru: ['Короткий день', 'Нормально', 'Хорошо', 'Супер', 'Отлично'],
+}
+const levelFor = (ms: number) => levels.reduce((index, level, i) => ms >= level.from * HOUR ? i : index, 0)
+
 const sum = (items: number[]) => items.reduce((a,b) => a+b,0)
 const iso = (time: number) => new Date(time).toISOString().slice(0,10)
 const day = HOUR*24
@@ -55,15 +68,17 @@ export function ScreenTimeCard() {
     name, ms:sum(summarize(rows.filter(r => r[2]===source),lo,hi).days.get(key) ?? [])
   })).filter(item => item.ms)
   const unit = {en:'h',ru:'ч',uk:'год'}[lang]
+  const selectedMs = sum(hours)
+  const selectedLevel = levelFor(selectedMs)
   const metrics = [
-    [key===today ? t('range_today') : label(Date.parse(key),{day:'numeric',month:'short'}),duration(sum(hours))],
+    [key===today ? t('range_today') : label(Date.parse(key),{day:'numeric',month:'short'}),duration(selectedMs)],
     [l[4],duration(week)],
     [l[5],duration(sum(dates.map(total)))],
   ]
   return (
     <section className="dashboard-panel mb-4">
-      <div className="grid gap-5 md:grid-cols-[minmax(260px,320px)_1fr] md:gap-8 items-center">
-        <div className="w-full max-w-xs mx-auto">
+      <div className="grid gap-5 md:grid-cols-[minmax(240px,272px)_1fr] md:gap-6 items-center">
+        <div className="w-full max-w-[272px] mx-auto">
           <div className="flex items-center justify-between mb-1 text-sm font-semibold capitalize">
             <button className="p-2 rounded-lg hover:bg-[var(--ui-well)]" aria-label={iso(shift(-1)).slice(0,7)} onClick={() => move(-1)}><ChevronLeft size={16}/></button>
             {label(first,{month:'long',year:'numeric'})}
@@ -72,30 +87,38 @@ export function ScreenTimeCard() {
           <div key={month} className="grid grid-cols-7 gap-1">
             {dates.map((date,i) => {
               const ms = total(date)
-              const level = Math.min(4,Math.max(0,Math.floor(ms/HOUR)-5))
-              const title = date+' · '+(ms ? duration(ms) : t('no_data'))
+              const level = levelFor(ms)
+              const title = date+' · '+(ms ? duration(ms)+' · '+feedback[lang][level] : t('no_data'))
               return <button key={date} title={title} aria-label={title} aria-pressed={key===date}
                 disabled={date>today} onClick={() => setSelected(date)}
                 className="relative aspect-square rounded-lg font-semibold text-xs transition-colors disabled:opacity-40 enabled:hover:brightness-110"
-                style={{background:'var(--ui-well)',color:ms?'#101b18':'var(--ui-muted)',
+                style={{background:'var(--ui-well)',color:ms?'var(--ui-text)':'var(--ui-muted)',
                   outline:key===date ? '1px solid var(--ui-text)' : undefined,outlineOffset:1}}>
                 {ms>0 && <span aria-hidden className="absolute inset-0 rounded-[inherit] motion-safe:animate-[dashboard-enter_.32s_ease-out_backwards]"
-                  style={{background:colors[level],animationDelay:i*45+'ms'}}/>}
+                  style={{background: `color-mix(in srgb, ${levels[level].color} ${levels[level].tint}%, transparent)`, animationDelay: Math.min(i, 8)*24+'ms'}}/>}
                 <span className="relative">{i+1}</span>
               </button>
             })}
           </div>
-          <div className="flex flex-wrap justify-between gap-1 mt-3 text-[10px] text-text-muted">
-            {colors.map((color,i) => <span key={color} className="flex items-center gap-1">
-              <i className="w-1.5 h-1.5 rounded-full" style={{background:color}}/>
-              {['<6','6','7','8','9'][i]}{unit}{i===4?'+':''}
-            </span>)}
-            <span>· {t('no_data')}</span>
+          <div className="grid grid-cols-3 gap-x-1 gap-y-1.5 mt-3 text-[11px] text-text-muted">
+            {levels.map(({ color, label }, i) => (
+              <span key={label} title={feedback[lang][i]} className="flex items-center gap-1.5">
+                <i className="size-2 rounded-full" style={{background:color}}/>
+                {label} {unit}
+              </span>
+            ))}
+            <span className="flex items-center gap-1.5">
+              <i className="size-2 rounded-full bg-[var(--ui-line-strong)]"/>{t('no_data')}
+            </span>
           </div>
         </div>
         <div className="min-w-0">
           <header className="dashboard-panel-head flex-wrap">
             <h2>{l[0]}</h2>
+            {selectedMs > 0 && <span className="inline-flex items-center gap-1.5 text-xs text-text-muted max-[374px]:order-last max-[374px]:basis-full">
+              <i className="size-2 rounded-full" style={{ background: levels[selectedLevel].color }} />
+              {feedback[lang][selectedLevel]}
+            </span>}
             <button className="ml-auto flex gap-1.5 items-center text-xs text-text-muted hover:text-text py-1.5"
               aria-expanded={showTimer} onClick={() => setShowTimer(!showTimer)}>
               <span className={'rounded-full w-2 h-2 '+(running?'bg-emerald-400':'bg-[var(--ui-line-strong)]')}/>
@@ -110,13 +133,13 @@ export function ScreenTimeCard() {
               {running?<Square size={12}/>:<Play size={12}/>}{running?l[3]:l[2]}
             </button>
           </div>}
-          <div className="grid grid-cols-3 gap-2 mb-4">
+          <div className="grid grid-cols-3 gap-2 max-[374px]:gap-1 mb-4">
             {metrics.map(([name,value],i) =>
               <div key={i} className="text-xs text-text-muted">{name}
-                <div className="text-text font-semibold mt-1 text-base lg:text-xl tabular-nums">{value}</div>
+                <div className="text-text font-semibold mt-1 text-base max-[374px]:text-[13px] lg:text-xl tabular-nums">{value}</div>
               </div>)}
           </div>
-          <div className="flex items-end gap-1 h-16">
+          <div className="flex items-end gap-1 h-14">
             {hours.map((ms,h) => <div className="flex-1 rounded-sm" key={h}
               title={h+':00 · '+duration(ms)} style={{background:ms?'var(--chart-line-primary)':'var(--ui-line)',height:Math.max(3,100*ms/Math.max(HOUR,...hours))+'%'}}/>)}
           </div>
