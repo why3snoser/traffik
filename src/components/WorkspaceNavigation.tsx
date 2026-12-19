@@ -1,5 +1,5 @@
 import { playSound } from '@/lib/uiSounds'
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUpRight, BarChart3, Gem, Moon, Search, Sun, UserRound, Users, Wallet, X } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { INTL_LOCALE, useLang, useT } from '@/i18n'
@@ -250,7 +250,6 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
   const incomeLabel = `${t('total_earned')} ${fmtUsd(rubToUsd(totalRub, profile.settings.rubToUsd))}`
   const themeLabel = t(dark ? 'theme_light' : 'theme_dark')
   const ThemeIcon = dark ? Sun : Moon
-  const dockSections = [sections[0], sections[3], sections[2], sections[1]]
 
   return (
     <>
@@ -264,6 +263,11 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
         </Link>
         <WorkspaceTabs active={active} />
         <div className="workspace-toolbar-actions">
+          <WorkspaceSearch />
+          <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={() => { playSound('toggle'); toggleTheme() }}>
+            <ThemeIcon size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span className="workspace-dock-label" aria-hidden="true">{themeLabel}</span>
+          </button>
           <Link to="/finance" className="workspace-wallet" title={incomeLabel} aria-label={incomeLabel}>
             <Wallet size={16} strokeWidth={1.7} aria-hidden="true" />
           </Link>
@@ -287,23 +291,6 @@ export function WorkspaceNavigation({ dark, toggleTheme }: { dark: boolean; togg
         </div>
       </header>
 
-      <nav className="workspace-dock" aria-label={t('dashboard_tools')}>
-        <WorkspaceSearch />
-        <span className="workspace-dock-divider" aria-hidden="true" />
-        {dockSections.map(({ href, label, icon: Icon }, index) => (
-          <Fragment key={href}>
-            {index === 3 && <span className="workspace-dock-divider" aria-hidden="true" />}
-            <Link to={href} onClick={playNavigationSound} className="workspace-dock-item" aria-label={t(label)} aria-current={href === active ? 'location' : undefined}>
-              <Icon size={17} strokeWidth={1.65} aria-hidden="true" />
-              <span className="workspace-dock-label" aria-hidden="true">{t(label)}</span>
-            </Link>
-          </Fragment>
-        ))}
-        <button type="button" className="workspace-dock-item" aria-label={themeLabel} onClick={() => { playSound('toggle'); toggleTheme() }}>
-          <ThemeIcon size={16} strokeWidth={1.65} aria-hidden="true" />
-          <span className="workspace-dock-label" aria-hidden="true">{themeLabel}</span>
-        </button>
-      </nav>
     </>
   )
 }

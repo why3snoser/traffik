@@ -186,7 +186,7 @@ export function RingCenter({
     <g transform="rotate(90)" textAnchor="middle" dominantBaseline="middle">
       {value !== undefined || defaultLabel !== undefined ? (
         <text
-          style={{ fontSize: radius * 0.5, fontWeight: 700, fill: "#fff" }}
+          style={{ fontSize: radius * 0.5, fontWeight: 700, fill: "var(--ui-text)" }}
         >
           {value ?? defaultLabel}
         </text>
@@ -194,7 +194,7 @@ export function RingCenter({
       {sub ? (
         <text
           y={radius * 0.55}
-          style={{ fontSize: radius * 0.24, fontWeight: 600, fill: "#A596E8" }}
+          style={{ fontSize: radius * 0.24, fontWeight: 600, fill: "var(--ui-muted)" }}
         >
           {sub}
         </text>

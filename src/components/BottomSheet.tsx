@@ -85,14 +85,39 @@ export function BottomSheet({
 
   useEffect(() => {
     if (!open) return
+    const overlay = viewportRef.current
+    const panel = overlay?.querySelector<HTMLElement>('[role="dialog"]')
+    if (!overlay || !panel) return
+    const previous = document.activeElement as HTMLElement | null
+    const background = Array.from(document.body.children).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== overlay && !el.inert && el.tagName !== 'SCRIPT'
+    )
     lockBodyScroll()
+    background.forEach(el => { el.inert = true })
+    const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>(
+      'a[href],button,input,select,textarea,[tabindex]'
+    )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length > 0)
+    const fields = focusable()
+    const first = fields.find(el => el.matches('input,textarea,select')) ?? fields[0] ?? panel
+    first.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
+      if (overlay.inert || e.isComposing || e.defaultPrevented) return
       if (e.key === 'Escape') onCloseRef.current()
+      if (e.key !== 'Tab') return
+      const controls = focusable()
+      const index = controls.indexOf(document.activeElement as HTMLElement)
+      if (index < 0 || (e.shiftKey ? index === 0 : index === controls.length - 1)) {
+        e.preventDefault()
+        const next = (e.shiftKey ? controls[controls.length - 1] : controls[0]) ?? panel
+        next.focus()
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
+      background.forEach(el => { el.inert = false })
       unlockBodyScroll()
+      previous?.focus({ preventScroll: true })
     }
   }, [open])
 
@@ -120,6 +145,7 @@ export function BottomSheet({
 
           <motion.div
             role="dialog"
+            tabIndex={-1}
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}
             className={`relative w-full ${widthClass} sheet flex flex-col rounded-t-3xl ${
@@ -131,7 +157,7 @@ export function BottomSheet({
             initial={{ x: side ? '105%' : 0, y: side ? 0 : '100%', opacity: 0 }}
             animate={{ x: 0, y: 0, opacity: 1 }}
             exit={{ x: side ? '105%' : 0, y: side ? 0 : '100%', opacity: 0 }}
-            transition={side ? { duration: .48, ease: [0.16, 1, 0.3, 1] } : { type: 'spring', damping: 32, stiffness: 340, mass: 0.7 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             drag={side ? false : 'y'}
             dragControls={dragControls}
             /* Drag starts only from the grabber. Listening on the whole sheet would

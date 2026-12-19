@@ -86,6 +86,20 @@ const T = {
     dashboard_goal: 'Savings goal',
     dashboard_no_goal: 'Add a goal in your profile',
     // Loading
+    load_failed: "Could not load your data",
+    try_again: "Try again",
+    positive_rate: "Enter a rate greater than zero",
+    rate_failed: "Could not save rates. Try again",
+    no_change: "No change",
+    goal_rule: "All-time income ÷ 30",
+    clear_filters: "Clear filters",
+    matches_count: "Matches",
+    block_location: "Blocked location",
+    add_dates: "Add dates",
+    date_help: "One date per line",
+    go_back: "Back",
+    last_check: "Last check",
+    synced_profiles: "Synced profiles",
     loading: 'Loading...',
     not_found: 'Not found',
     // Members page
@@ -339,7 +353,7 @@ const T = {
     timer_for: (dur: string) => `in ${dur}`,
     timer_no_ops: (dur: string) => `${dur} with no transactions yet`,
     timer_reset: 'Reset time',
-    timer_hint: 'Add profiles and transactions — and see how much $ an hour of work brings.',
+    timer_hint: 'Start your first session to see your hourly earnings.',
     timer_saved: '✓ Time saved. New transactions count toward $/h too.',
     dur_hm: (h: number, m: number) => `${h}h ${m}m`,
     dur_m: (m: number) => `${m}m`,
@@ -379,7 +393,7 @@ const T = {
     dashboard_goal_hint: "Частка цілі, досягнута за рахунок записаного доходу",
     dashboard_type_hint: "Операції за поточний місяць",
     dashboard_month_compare: "до минулого місяця",
-    dashboard_yesterday_compare: "до вчорашнього дня",
+    dashboard_yesterday_compare: "порівняно з учора",
     dashboard_month_to_date: "з початку місяця",
     dashboard_record_count: "Операції",
     dashboard_all_types: "Усі типи",
@@ -423,6 +437,20 @@ const T = {
     dashboard_revenue: 'Динаміка доходу',
     dashboard_goal: 'Фінансова ціль',
     dashboard_no_goal: 'Додайте ціль у профілі',
+    load_failed: "Не вдалося завантажити дані",
+    try_again: "Спробувати ще раз",
+    positive_rate: "Введіть курс більше нуля",
+    rate_failed: "Не вдалося зберегти курси. Спробуйте ще раз",
+    no_change: "Без змін",
+    goal_rule: "Дохід за весь час ÷ 30",
+    clear_filters: "Скинути фільтри",
+    matches_count: "Знайдено",
+    block_location: "Локацію заблоковано",
+    add_dates: "Додати дати",
+    date_help: "Одна дата на рядок",
+    go_back: "Назад",
+    last_check: "Остання перевірка",
+    synced_profiles: "Синхронізовані анкети",
     loading: 'Завантаження...',
     not_found: 'Не знайдено',
     workers_title: 'Учасники',
@@ -657,7 +685,7 @@ const T = {
     timer_for: (dur: string) => `за ${dur}`,
     timer_no_ops: (dur: string) => `за ${dur} поки без операцій`,
     timer_reset: 'Скинути час',
-    timer_hint: 'Додавай профілі та операції — і дізнаєшся, скільки $ приносить година роботи.',
+    timer_hint: 'Почніть першу сесію, щоб побачити дохід за годину.',
     timer_saved: '✓ Час записано. Додані операції також врахуються в $/год.',
     dur_hm: (h: number, m: number) => `${h}год ${m}хв`,
     dur_m: (m: number) => `${m}хв`,
@@ -739,6 +767,20 @@ const T = {
     dashboard_revenue: 'Динамика дохода',
     dashboard_goal: 'Финансовая цель',
     dashboard_no_goal: 'Добавьте цель в профиле',
+    load_failed: "Не удалось загрузить данные",
+    try_again: "Повторить",
+    positive_rate: "Введите курс больше нуля",
+    rate_failed: "Не удалось сохранить курсы. Попробуйте ещё раз",
+    no_change: "Без изменений",
+    goal_rule: "Доход за всё время ÷ 30",
+    clear_filters: "Сбросить фильтры",
+    matches_count: "Найдено",
+    block_location: "Локация заблокирована",
+    add_dates: "Добавить даты",
+    date_help: "По одной дате в строке",
+    go_back: "Назад",
+    last_check: "Последняя проверка",
+    synced_profiles: "Синхронизированные анкеты",
     loading: 'Загрузка...',
     not_found: 'Не найдено',
     workers_title: 'Участники',
@@ -973,7 +1015,7 @@ const T = {
     timer_for: (dur: string) => `за ${dur}`,
     timer_no_ops: (dur: string) => `за ${dur} пока без операций`,
     timer_reset: 'Сбросить время',
-    timer_hint: 'Добавляй профили и операции — и узнаешь, сколько $ приносит час работы.',
+    timer_hint: 'Начните первую сессию, чтобы увидеть доход за час.',
     timer_saved: '✓ Время записано. Добавленные операции тоже учтутся в $/час.',
     dur_hm: (h: number, m: number) => `${h}ч ${m}мин`,
     dur_m: (m: number) => `${m}мин`,
@@ -993,7 +1035,11 @@ const T = {
 export type TKey = keyof typeof T.en
 
 export function useLang(): Lang {
-  return useStore(s => s.profile.settings.language ?? 'en') as Lang
+  return useStore(s => {
+    if (s.initialized) return s.profile.settings.language ?? 'en'
+    const language = navigator.language.split('-')[0]
+    return language === 'uk' || language === 'ru' ? language : 'en'
+  })
 }
 
 export function useT() {

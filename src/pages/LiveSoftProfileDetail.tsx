@@ -15,7 +15,7 @@ function LiveSoftProfile({ workerId, profileId }: { workerId: string; profileId:
   return (
     <div className="w-full pb-28 md:px-8 md:pb-8">
       <div className={`mx-auto mb-5 px-4 pt-6 md:px-0 ${ANKETA_DETAIL_COLUMN}`}>
-        <Link to={`/workers/${encodeURIComponent(workerId)}/live`} aria-label="Live from soft"
+        <Link to={`/workers/${encodeURIComponent(workerId)}/live`} aria-label={t('synced_profiles')}
           className="mb-5 flex size-9 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:text-text">
           <ArrowLeft size={18} aria-hidden="true" />
         </Link>

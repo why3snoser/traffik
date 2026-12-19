@@ -60,6 +60,7 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
   const [snapshot, setSnapshot] = useState<Snapshot>({
     profiles: [], status: 'loading', premiumIssue: 'loading', marked: new Set(), subscriptions: new Set(),
   })
+  const [lastCheck, setLastCheck] = useState<Date | null>(null)
   const [revision, setRevision] = useState(0)
   const [privateResult, setPrivateResult] = useState<{
     workerId: string
@@ -89,6 +90,7 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
         })
       }
 
+      setLastCheck(new Date())
       const missing = error?.code === '42P01' || error?.code === 'PGRST205'
       const premiumCode = marks.error?.code
       const setupRequired = premiumCode === '42P01' || premiumCode === 'PGRST205' || premiumCode === '42703' || premiumCode === 'PGRST204'
@@ -198,6 +200,11 @@ export function useLiveSoftProfiles(workerId: string, loadPrivateCards = false) 
 
   return {
     ...snapshot,
+    lastCheck,
+    retry: () => {
+      setSnapshot(previous => ({ ...previous, status: 'loading' }))
+      setRevision(value => value + 1)
+    },
     profiles: sortSoftProfiles(snapshot.profiles, snapshot.marked),
     premiumReady: snapshot.premiumIssue === null,
     privateCards: privateState?.cards ?? null,

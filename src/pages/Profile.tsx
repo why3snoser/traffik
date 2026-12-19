@@ -67,7 +67,11 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
   const [rubRate, setRubRate] = useState(String(r2u))
   const [uahRate, setUahRate] = useState(String(u2ua))
   const [showConfetti, setShowConfetti] = useState(false)
-  const celebratedRef = useRef<Set<string>>(new Set())
+  const previousIncome = useRef<number | null>(null)
+  const [savingRates, setSavingRates] = useState(false)
+  const [rateError, setRateError] = useState<'rub' | 'uah' | 'save' | null>(null)
+  const rubInput = useRef<HTMLInputElement>(null)
+  const uahInput = useRef<HTMLInputElement>(null)
   const [newAppleEmail, setNewAppleEmail] = useState('')
   const [newApplePassword, setNewApplePassword] = useState('')
   const [appleImportText, setAppleImportText] = useState('')
@@ -126,15 +130,17 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
   const levelInfo = getLevelInfo(income.totalUah)
 
   useEffect(() => {
-    profile.goals.forEach(goal => {
-      const pct = (totalUsd / goal.targetAmount) * 100
-      if (pct >= 100 && !celebratedRef.current.has(goal.id)) {
-        celebratedRef.current.add(goal.id)
-        setShowConfetti(true)
-        setTimeout(() => setShowConfetti(false), 3000)
-      }
-    })
+    const before = previousIncome.current
+    previousIncome.current = totalUsd
+    if (before !== null && profile.goals.some(goal => before < goal.targetAmount && totalUsd >= goal.targetAmount)
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setShowConfetti(true)
   }, [profile.goals, totalUsd])
+
+  useEffect(() => {
+    if (!showConfetti) return
+    const timeout = setTimeout(() => setShowConfetti(false), 2400)
+    return () => clearTimeout(timeout)
+  }, [showConfetti])
 
   const handleAddGoal = () => {
     const target = parseFloat(goalAmount.replace(',', '.'))
@@ -143,11 +149,34 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
     setGoalTitle(''); setGoalAmount(''); setGoalImageUrl(''); setGoalImagePos('center 40%'); setGoalDesc(''); setShowAddGoal(false)
   }
 
-  const handleSaveSettings = () => {
-    const r = parseFloat(rubRate)
-    const u = parseFloat(uahRate)
-    if (r > 0 && u > 0) updateSettings({ rubToUsd: r, usdToUah: u })
-    setShowSettings(false)
+  const openRates = () => {
+    setRubRate(String(r2u))
+    setUahRate(String(u2ua))
+    setRateError(null)
+    setShowSettings(true)
+  }
+
+  const handleSaveSettings = async () => {
+    if (savingRates) return
+    const r = Number(rubRate)
+    const u = Number(uahRate)
+    const invalidRub = !Number.isFinite(r) || r <= 0
+    if (invalidRub || !Number.isFinite(u) || u <= 0) {
+      setRateError(invalidRub ? 'rub' : 'uah')
+      const field = invalidRub ? rubInput : uahInput
+      field.current?.focus()
+      return
+    }
+    setSavingRates(true)
+    setRateError(null)
+    try {
+      if (await updateSettings({ rubToUsd: r, usdToUah: u })) setShowSettings(false)
+      else setRateError('save')
+    } catch {
+      setRateError('save')
+    } finally {
+      setSavingRates(false)
+    }
   }
 
   const handleAddAppleId = async () => {
@@ -178,7 +207,7 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
       {section === 'overview' && (
         <ProfileOverview profile={profile} income={income} operationCount={profits.length} levelInfo={levelInfo}
           dark={dark} setDark={setDark} onOpenCard={() => setSection('balance')}
-          onEditRates={() => setShowSettings(true)} onOpenGoal={setOpenedGoalId} />
+          onEditRates={openRates} onOpenGoal={setOpenedGoalId} />
       )}
 
       {section === 'balance' && (
@@ -274,20 +303,25 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
       {/* Settings sheet */}
       <BottomSheet
         open={showSettings}
-        onClose={() => setShowSettings(false)}
+        onClose={() => { if (!savingRates) setShowSettings(false) }}
         title={t('settings_title')}
         footer={
-          <button onClick={handleSaveSettings} className="w-full btn-gradient rounded-2xl py-3.5 font-semibold shadow-glow">{t('settings_save')}</button>
+          <>
+            {rateError === 'save' && <p role="alert" className="mb-2 text-sm text-danger">{t('rate_failed')}</p>}
+            <button disabled={savingRates} aria-busy={savingRates} onClick={handleSaveSettings} className="w-full btn-gradient rounded-2xl py-3.5 font-semibold shadow-glow">{savingRates ? t('loading') : t('settings_save')}</button>
+          </>
         }
       >
         <div className="flex flex-col gap-4">
           <div>
-            <label className="text-xs text-text-muted mb-2 block">{t('settings_rub_usd')}</label>
-            <input type="number" inputMode="decimal" value={rubRate} onChange={e => setRubRate(e.target.value)} className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text focus:outline-none focus:border-accent" />
+            <label htmlFor="rub_usd" className="text-xs text-text-muted mb-2 block">{t('settings_rub_usd')}</label>
+            <input ref={rubInput} id="rub_usd" aria-label={t('settings_rub_usd')} aria-invalid={rateError === 'rub'} disabled={savingRates} step="any" type="number" inputMode="decimal" value={rubRate} onChange={e => { setRateError(null); setRubRate(e.target.value) }} className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text focus:outline-none focus:border-accent" />
+            {rateError === 'rub' && <p role="alert" className="mt-2 text-sm text-danger">{t('positive_rate')}</p>}
           </div>
           <div>
-            <label className="text-xs text-text-muted mb-2 block">{t('settings_usd_uah')}</label>
-            <input type="number" inputMode="decimal" value={uahRate} onChange={e => setUahRate(e.target.value)} className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text focus:outline-none focus:border-accent" />
+            <label htmlFor="usd_uah" className="text-xs text-text-muted mb-2 block">{t('settings_usd_uah')}</label>
+            <input ref={uahInput} id="usd_uah" aria-label={t('settings_usd_uah')} aria-invalid={rateError === 'uah'} disabled={savingRates} step="any" type="number" inputMode="decimal" value={uahRate} onChange={e => { setRateError(null); setUahRate(e.target.value) }} className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text focus:outline-none focus:border-accent" />
+            {rateError === 'uah' && <p role="alert" className="mt-2 text-sm text-danger">{t('positive_rate')}</p>}
           </div>
 
           {/* Apple ID Management */}

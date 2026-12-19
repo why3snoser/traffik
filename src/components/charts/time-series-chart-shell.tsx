@@ -27,7 +27,7 @@ import {
 } from "./chart-child-passthrough";
 import { ChartProvider, type LineConfig, type Margin } from "./chart-context";
 import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
-import { shortDateFmt } from "./chart-formatters";
+import { INTL_LOCALE, useLang } from "@/i18n";
 import {
   type ChartPhase,
   type ChartStatus,
@@ -398,10 +398,11 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     scaleLinear({ range: [innerHeight, 0], domain: [0, 100], nice: true })
   );
 
-  const dateLabels = useMemo(
-    () => visiblePlotData.map((d) => shortDateFmt.format(xAccessor(d))),
-    [visiblePlotData, xAccessor]
-  );
+  const locale = INTL_LOCALE[useLang()];
+  const dateLabels = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+    return visiblePlotData.map((d) => formatter.format(xAccessor(d)));
+  }, [visiblePlotData, xAccessor, locale]);
 
   const canInteract = isLoaded && isChartInteractionPhase(chartPhase);
 

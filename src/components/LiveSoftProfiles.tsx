@@ -18,7 +18,7 @@ export function LiveSoftProfiles({ workerId }: { workerId: string }) {
         <Radio size={18} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-text">Live from soft</span>
+        <span className="block font-semibold text-text">{t('synced_profiles')}</span>
         <span className="block text-xs text-text-muted" aria-live="polite">{statusText}</span>
       </span>
       <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden="true" />

@@ -22,6 +22,7 @@ import { useLang, useT } from '@/i18n'
 const themeStorageKey = 'traffik-theme'
 
 export default function App() {
+  const loadFailed = useStore(s => s.loadFailed)
   const initialized = useStore(s => s.initialized)
   const initialize = useStore(s => s.initialize)
   const openedGoalId = useStore(s => s.openedGoalId)
@@ -59,10 +60,25 @@ export default function App() {
   }, [initialized, location.pathname, location.hash, navigationType])
 
   useEffect(() => {
-    initialize()
+    void initialize()
+  }, [initialize])
+
+  useEffect(() => {
+    if (!initialized) return
     startUsageTracking()
     return stopUsageTracking
-  }, [initialize])
+  }, [initialized])
+
+  if (loadFailed) {
+    return (
+      <main className="min-h-dvh flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p role="alert">{t('load_failed')}</p>
+        <button type="button" onClick={() => void initialize()} className="btn-gradient rounded-xl px-6 py-3">
+          {t('try_again')}
+        </button>
+      </main>
+    )
+  }
 
   if (!initialized) {
     return (

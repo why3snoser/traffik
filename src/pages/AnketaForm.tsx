@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus, X } from 'lucide-react'
+import { ArrowLeft, Ban, Plus, X } from 'lucide-react'
 import { useStore } from '@/store'
 import { CityEntry } from '@/types'
 import { useT } from '@/i18n'
@@ -60,7 +60,7 @@ export default function AnketaForm() {
     <div className="pb-32 md:pb-8 w-full max-w-lg mx-auto md:px-0">
       <div className="px-4 pt-6 mb-6">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-white/15">
+          <button aria-label={t('go_back')} onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-white/15">
             <ArrowLeft size={18} />
           </button>
           <h1 className="design-heading text-xl font-bold text-text flex-1 tracking-tight">
@@ -72,13 +72,13 @@ export default function AnketaForm() {
       <div className="px-4 flex flex-col gap-5">
         <div className="flex gap-3">
           <div className="flex-1">
-            <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2 px-1">{t('form_name')}</label>
+            <label className="text-xs font-semibold text-text-muted block mb-2 px-1">{t('form_name')}</label>
             <input autoFocus type="text" value={name} onChange={e => setName(e.target.value)}
               placeholder="Anna"
               className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors" />
           </div>
           <div className="w-24">
-            <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2 px-1">{t('form_age')}</label>
+            <label className="text-xs font-semibold text-text-muted block mb-2 px-1">{t('form_age')}</label>
             <input type="number" inputMode="numeric" value={age} onChange={e => setAge(e.target.value)}
               placeholder="25"
               className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors" />
@@ -86,7 +86,7 @@ export default function AnketaForm() {
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2 px-1">Telegram</label>
+          <label className="text-xs font-semibold text-text-muted block mb-2 px-1">Telegram</label>
           <input type="text" value={telegram} onChange={e => setTelegram(e.target.value)}
             placeholder="@username"
             className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-text placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors font-mono" />
@@ -94,8 +94,8 @@ export default function AnketaForm() {
 
         <div>
           <div className="flex items-center justify-between mb-2 px-1">
-            <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">{t('form_cities')}</label>
-            <button onClick={() => setShowCityBulk(!showCityBulk)} className="text-xs text-accent-light font-medium">
+            <label className="text-xs font-semibold text-text-muted">{t('form_cities')}</label>
+            <button onClick={() => setShowCityBulk(!showCityBulk)} className="min-h-10 text-xs text-accent-light font-medium">
               {showCityBulk ? t('form_one_by_one') : t('form_bulk_list')}
             </button>
           </div>
@@ -107,13 +107,14 @@ export default function AnketaForm() {
                 rows={5}
                 className="w-full bg-card border border-border rounded-2xl px-4 py-3 pr-14 text-text placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors resize-none text-sm" />
               <button
+                aria-label={t('form_add_city')}
                 onClick={() => {
                   const newCities = cityBulk.split('\n').map(l => l.trim()).filter(l => l)
                     .map(name => ({ id: uid(), city: name, status: 'active' as const }))
                   if (newCities.length) { setCities([...cities.filter(c => c.city), ...newCities]); setCityBulk(''); setShowCityBulk(false) }
                 }}
                 className="absolute right-3 bottom-3 w-9 h-9 rounded-xl btn-gradient flex items-center justify-center">
-                <Plus size={16} style={{ color: '#121210' }} />
+                <Plus size={16} />
               </button>
             </div>
           ) : (
@@ -124,8 +125,11 @@ export default function AnketaForm() {
                   <input type="text" value={city.city} onChange={e => updateCity(city.id, e.target.value)}
                     placeholder={t('form_city_placeholder')}
                     className="flex-1 bg-card border border-border rounded-xl px-3 py-2.5 text-sm text-text placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors" />
-                  <button onClick={() => toggleStatus(city.id)}
-                    className={`text-base flex-shrink-0 ${city.status === 'blocked' ? 'opacity-100' : 'opacity-30'}`}>✖️</button>
+                  <button onClick={() => toggleStatus(city.id)} aria-pressed={city.status === 'blocked'}
+                    aria-label={t('block_location')} title={t('block_location')}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-text-muted aria-pressed:bg-danger/10 aria-pressed:text-danger">
+                    <Ban size={17} />
+                  </button>
                   {cities.length > 1 && (
                     <button onClick={() => removeCity(city.id)} className="text-text-muted flex-shrink-0"><X size={14} /></button>
                   )}
@@ -141,20 +145,22 @@ export default function AnketaForm() {
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2 px-1">{t('form_dates')}</label>
+          <label className="text-xs font-semibold text-text-muted block mb-2 px-1">{t('form_dates')}</label>
+          <p className="mb-2 px-1 text-xs text-text-muted">{t('date_help')} · 07.03.2000</p>
           <div className="relative mb-2">
             <textarea value={dateInput} onChange={e => setDateInput(e.target.value)}
-              placeholder={'07.03.2000\n11.18.2000\n01.27.2001\n...paste multiple at once'}
+              aria-label={t('form_dates')} placeholder="07.03.2000"
               rows={3}
               className="w-full bg-card border border-border rounded-2xl px-4 py-3 pr-14 text-text placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors font-mono resize-none text-sm" />
             <button
+              aria-label={t('add_dates')}
               onClick={() => {
                 const lines = dateInput.split('\n').map(l => l.trim()).filter(l => l && !birthDates.includes(l))
                 if (lines.length) setBirthDates([...birthDates, ...lines])
                 setDateInput('')
               }}
               className="absolute right-3 bottom-3 w-9 h-9 rounded-xl btn-gradient flex items-center justify-center flex-shrink-0">
-              <Plus size={16} style={{ color: '#121210' }} />
+              <Plus size={16} />
             </button>
           </div>
           {birthDates.length > 0 && (
@@ -170,7 +176,7 @@ export default function AnketaForm() {
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2 px-1">{t('form_notes')}</label>
+          <label className="text-xs font-semibold text-text-muted block mb-2 px-1">{t('form_notes')}</label>
           <textarea value={notes} onChange={e => setNotes(e.target.value)}
             placeholder={t('form_notes_placeholder')}
             rows={3}

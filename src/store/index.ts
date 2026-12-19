@@ -236,6 +236,8 @@ interface AppState {
   profits: ProfitEntry[]
   profile: UserProfile
   initialized: boolean
+  loading: boolean
+  loadFailed: boolean
 
   sessions: SessionRecord[]
   workerTime: Record<string, number>       // accumulated tracked ms per worker
@@ -295,7 +297,7 @@ interface AppState {
   importAppleIds: (raw: string) => Promise<number>
   removeAppleId: (email: string) => Promise<void>
 
-  updateSettings: (s: Partial<UserProfile['settings']>) => Promise<void>
+  updateSettings: (s: Partial<UserProfile['settings']>) => Promise<boolean>
 }
 
 type AnketaCitiesRow = {
@@ -306,7 +308,7 @@ type AnketaCitiesRow = {
 
 // Save profile to Supabase (single row, id=1)
 async function saveProfile(profile: UserProfile) {
-  await supabase.from('profile').upsert({
+  return supabase.from('profile').upsert({
     id: 1,
     name: profile.name,
     level: profile.level,
@@ -329,6 +331,8 @@ export const useStore = create<AppState>()((set, get) => ({
   profits: [],
   profile: DEFAULT_PROFILE,
   initialized: false,
+  loading: false,
+  loadFailed: false,
   sessions: loadWS().sessions,
   workerTime: loadWS().workerTime,
   workerBaseline: loadWS().workerBaseline,
@@ -337,19 +341,19 @@ export const useStore = create<AppState>()((set, get) => ({
 
   // ── Load all data from Supabase ──────────────────────────────────────
   initialize: async () => {
+    if (get().loading) return
+    set({ loading: true, loadFailed: false })
     try {
-    const [
-      { data: workers },
-      { data: anketas },
-      { data: profits },
-      { data: profileRows },
-    ] = await Promise.all([
+    const results = await Promise.all([
       supabase.from('workers').select('*').order('created_at', { ascending: false }),
       supabase.from('anketas').select('id, worker_id, name, age, telegram, cities, birth_dates, notes, created_at, updated_at').order('created_at', { ascending: false }),
       supabase.from('profits').select('*').order('created_at', { ascending: false }),
       supabase.from('profile').select('id, name, level, xp, total_earned, goals, settings').eq('id', 1),
     ])
 
+    const failure = results.find(result => result.error || !Array.isArray(result.data))
+    if (failure) throw failure.error ?? new Error('Invalid workspace response')
+    const [{ data: workers }, { data: anketas }, { data: profits }, { data: profileRows }] = results
     const p = profileRows?.[0]
     const rawSettings = (p?.settings ?? DEFAULT_SETTINGS) as UserProfile['settings'] & {
       _workerAvatars?: Record<string, string>
@@ -455,7 +459,9 @@ export const useStore = create<AppState>()((set, get) => ({
     })
     } catch (e) {
       console.error('Supabase init error:', e)
-      set({ initialized: true })
+      set({ initialized: false, loadFailed: true })
+    } finally {
+      set({ loading: false })
     }
   },
 
@@ -835,11 +841,11 @@ export const useStore = create<AppState>()((set, get) => ({
 
   // ── Settings ─────────────────────────────────────────────────────────
   updateSettings: async (s) => {
-    set(st => {
-      const newProfile = { ...st.profile, settings: { ...st.profile.settings, ...s } }
-      saveProfile(newProfile)
-      return { profile: newProfile }
-    })
+    const profile = get().profile
+    const { error } = await saveProfile({ ...profile, settings: { ...profile.settings, ...s } })
+    if (error) return false
+    set(st => ({ profile: { ...st.profile, settings: { ...st.profile.settings, ...s } } }))
+    return true
   },
 
   // ── Per-worker work session timer ────────────────────────────────────

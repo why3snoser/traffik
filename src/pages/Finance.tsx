@@ -50,7 +50,7 @@ export default function Finance() {
 
   return (
     <div className="design-wide pb-28 md:pb-9">
-      <WorkspacePageHeading title={t('nav_finance')} status={t('fin_records')(profits.length)} />
+      <WorkspacePageHeading title={t('nav_finance')} status={entries.length === profits.length ? t('fin_records')(profits.length) : `${t('matches_count')} · ${entries.length} / ${profits.length}`} />
       <section className="finance-metrics">
         {[
           { id: 'all', label: t('fin_total_income') },
@@ -91,6 +91,12 @@ export default function Finance() {
           </div>
           <Link to="/stats" className="workspace-button finance-analytics">{t('fin_analytics')} <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </div>
+        {(search || type !== 'all' || period !== 'all') && (
+          <button type="button" className="mb-2 min-h-10 text-sm underline underline-offset-4"
+            onClick={() => { setPeriod('all'); setQuery(''); setType('all') }}>
+            {t('clear_filters')}
+          </button>
+        )}
         {entries.length > 0 ? (
           <TransactionList entries={entries} workerMap={workerMap} r2u={r2u} u2ua={u2ua} onOpenWorker={id => navigate(`/workers/${id}`)} />
         ) : (
@@ -102,7 +108,7 @@ export default function Finance() {
 
       {active.length > 0 && (
         <section className="finance-members">
-          <div className="worker-directory-header"><h2>{t('fin_members')}</h2></div>
+          <div className="worker-directory-header"><h2>{t('fin_members')} · {t('stat_all_time')}</h2></div>
           <div className="workspace-table-shell">
             <table className="workspace-table" aria-label={t('fin_per_member')}>
               <thead>

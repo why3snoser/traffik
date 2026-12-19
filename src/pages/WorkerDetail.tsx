@@ -59,14 +59,15 @@ export default function WorkerDetail() {
   }
 
   return (
-    <div className="pb-28 md:pb-8 w-full max-w-3xl mx-auto md:px-8">
-      <div className="px-4 md:px-0 pt-6 mb-5">
+    <div className="pb-28 md:pb-8 w-full lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-6 lg:content-start lg:grid-rows-[auto_1fr]">
+      <div className="lg:row-span-2 mb-5">
         <div className="flex items-center gap-3 mb-5">
-          <button onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-accent/40">
+          <button aria-label={t('go_back')} onClick={() => navigate(-1)} className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-accent/40">
             <ArrowLeft size={18} />
           </button>
           <div className="flex-1" />
           <button
+            aria-label={t('form_edit_profile')}
             onClick={() => {
               setEditName(worker.name)
               setEditAvatar(profile.workerAvatars?.[worker.id] ?? '')
@@ -75,7 +76,7 @@ export default function WorkerDetail() {
             className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-text-muted hover:text-text hover:border-accent/40">
             <Edit3 size={16} />
           </button>
-          <button onClick={handleDelete} className="w-9 h-9 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center text-danger">
+          <button aria-label={t('photo_delete')} onClick={handleDelete} className="w-9 h-9 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center text-danger">
             <Trash2 size={16} />
           </button>
         </div>
@@ -104,10 +105,10 @@ export default function WorkerDetail() {
             { label: t('stat_month'), rub: stats.month },
             { label: t('stat_total'), rub: stats.total },
           ].map(({ label, rub }) => (
-            <div key={label} className="glass-light rounded-xl p-3">
-              <p className="text-text-muted text-[10px] uppercase tracking-widest mb-1">{label}</p>
+            <div key={label} className="glass-light rounded-xl p-2 sm:p-3">
+              <p className="text-text-muted text-xs mb-1">{label}</p>
               <p className="text-sm font-bold text-text tabular-nums">{fmtUsd(rubToUsd(rub, r2u))}</p>
-              <p className="text-[10px] text-text-muted tabular-nums">{fmtUah(usdToUah(rubToUsd(rub, r2u), u2ua))}</p>
+              <p className="text-xs text-text-muted tabular-nums break-words">{fmtUah(usdToUah(rubToUsd(rub, r2u), u2ua))}</p>
             </div>
           ))}
         </div>
@@ -122,16 +123,16 @@ export default function WorkerDetail() {
         </button>
       </div>
 
-      <div className="mx-4 md:mx-0 flex gap-1 mb-4 p-1 rounded-2xl bg-text/5 border border-border/70">
+      <div className="flex gap-1 mb-4 lg:self-start p-1 rounded-2xl bg-text/5 border border-border/70">
         {(['anketas', 'profits'] as const).map(tab_key => (
           <button key={tab_key} onClick={() => setTab(tab_key)}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all ${tab === tab_key ? 'btn-gradient' : 'text-text-muted hover:text-text'}`}>
+            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${tab === tab_key ? 'btn-gradient' : 'text-text-muted hover:text-text'}`}>
             {tab_key === 'anketas' ? t('tab_profiles')(myAnketas.length) : t('tab_profits')(myProfits.length)}
           </button>
         ))}
       </div>
 
-      <div className="px-4 md:px-0">
+      <div className="min-w-0 lg:self-start">
         {tab === 'anketas' && (
           <>
             <LiveSoftProfiles key={worker.id} workerId={worker.id} />

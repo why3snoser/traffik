@@ -22,6 +22,8 @@ export const seriesColors = [
 export const usdFormat = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 } as const
 
 export function Delta({ value }: { value: number }) {
+  const t = useT()
+  if (Math.abs(value) < 0.05) return <span className="text-xs text-text-muted">{t('no_change')}</span>
   const Icon = value < 0 ? ArrowDown : ArrowUp
 
   return (

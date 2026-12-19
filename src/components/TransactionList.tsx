@@ -82,7 +82,7 @@ export function TransactionList({ entries, workerMap, r2u, u2ua, onOpenWorker }:
                   <td>
                     <button type="button" onClick={event => { event.stopPropagation(); setSelectedId(row.entry.id) }} className="worker-directory-link transaction-open">
                       <TxAvatar row={row} size="sm" layoutId={`tx-icon-${row.entry.id}`} />
-                      <span><strong>{row.worker?.name || label}</strong><small>{label}</small></span>
+                      <span><strong>{row.worker?.name || label}</strong><small>{label}</small><small className="transaction-mobile-date">{row.date}</small></span>
                     </button>
                   </td>
                   <td className="table-narrow-hide">{row.date} <small>{row.time}</small></td>

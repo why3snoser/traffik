@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { INTL_LOCALE, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useHeatmap } from "./heatmap-context";
 import { getHeatmapColumnMonthAnchor } from "./heatmap-utils";
@@ -10,8 +11,6 @@ export interface HeatmapXAxisProps {
   /** Additional class name for labels */
   className?: string;
 }
-
-const monthFmt = new Intl.DateTimeFormat("en-US", { month: "short" });
 
 export const HeatmapXAxis = memo(function HeatmapXAxis({
   className,
@@ -23,7 +22,9 @@ export const HeatmapXAxis = memo(function HeatmapXAxis({
     setMounted(true);
   }, []);
 
+  const locale = INTL_LOCALE[useLang()];
   const labels = useMemo(() => {
+    const monthFmt = new Intl.DateTimeFormat(locale, { month: "short" });
     const ticks: { label: string; x: number; key: string }[] = [];
     let lastMonthKey = "";
 
@@ -43,6 +44,10 @@ export const HeatmapXAxis = memo(function HeatmapXAxis({
         continue;
       }
 
+      if (ticks.length && margin.left + xScale(columnIndex) - ticks[ticks.length - 1].x < 36) {
+        lastMonthKey = monthKey;
+        continue;
+      }
       ticks.push({
         label: monthFmt.format(monthAnchor),
         x: margin.left + xScale(columnIndex),
@@ -52,7 +57,7 @@ export const HeatmapXAxis = memo(function HeatmapXAxis({
     }
 
     return ticks;
-  }, [data, margin.left, xScale]);
+  }, [data, margin.left, xScale, locale]);
 
   const container = containerRef.current;
   if (!(mounted && container)) {

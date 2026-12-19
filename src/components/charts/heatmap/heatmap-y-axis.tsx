@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { INTL_LOCALE, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useHeatmap } from "./heatmap-context";
 import {
@@ -38,16 +39,18 @@ export const HeatmapYAxis = memo(function HeatmapYAxis({
     setMounted(true);
   }, []);
 
+  const locale = INTL_LOCALE[useLang()];
+  const weekday = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "short" }), [locale]);
   const labels = useMemo(
     () =>
       getHeatmapDayLabels(weekStartDay)
-        .map((label, row) => ({
+        .map((_, row) => ({
           row,
-          label: formatHeatmapYAxisLabel(label, labelFormat),
+          label: formatHeatmapYAxisLabel(weekday.format(new Date(2023, 0, 1 + weekStartDay + row)), labelFormat),
           y: margin.top + yScale(row) + (binHeight - gap) / 2,
         }))
         .filter((tick) => shouldShowHeatmapYAxisTick(tick.row, tickFilter)),
-    [binHeight, gap, labelFormat, margin.top, tickFilter, weekStartDay, yScale]
+    [binHeight, gap, labelFormat, margin.top, tickFilter, weekStartDay, yScale, weekday]
   );
 
   const container = containerRef.current;

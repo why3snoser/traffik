@@ -1,5 +1,5 @@
 import { playSound } from '@/lib/uiSounds'
-import { Delta, MiniSpark, seriesColors, usdFormat } from '@/components/DashboardCharts'
+import { Delta, seriesColors, usdFormat } from '@/components/DashboardCharts'
 import { WorkspacePageHeading } from '@/components/WorkspaceNavigation'
 ﻿import { SegmentedControl } from '@/components/SegmentedControl'
 import { useMemo, useState } from 'react'
@@ -64,7 +64,7 @@ function BreakdownLegendRow() {
           <LegendLabel className="text-xs text-text" />
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-[10px] font-semibold text-text-muted">{percentage.toFixed(0)}%</span>
+          <span className="text-xs font-semibold text-text-muted">{percentage.toFixed(0)}%</span>
           <span className="text-xs font-bold text-accent-light">{fmtUsd(item.value)}</span>
         </div>
       </div>
@@ -80,7 +80,7 @@ function WorkerRankLegendRow({ usdToUahRate }: { usdToUahRate: number }) {
   return (
     <button
       onClick={() => item.id && navigate(`/workers/${item.id}`)}
-      className="flex items-center gap-3 text-left w-full"
+      className="flex min-h-10 items-center gap-3 text-left w-full"
     >
       <span className={`w-7 shrink-0 text-center text-sm font-bold tabular-nums ${index === 0 ? 'text-warning' : 'text-text-muted'}`}>
         {index + 1}
@@ -91,7 +91,7 @@ function WorkerRankLegendRow({ usdToUahRate }: { usdToUahRate: number }) {
           <span className="text-sm text-text font-medium">{item.label}</span>
           <div className="text-right">
             <span className="text-sm font-bold text-accent-light">{fmtUsd(item.value)}</span>
-            {item.subtext && <span className="text-text-muted text-[10px] ml-1.5">({item.subtext})</span>}
+            {item.subtext && <span className="text-text-muted text-xs ml-1.5">({item.subtext})</span>}
           </div>
         </div>
         <LegendProgress height="h-1" trackClassName="mt-1" />
@@ -111,7 +111,7 @@ function RingLegendRow() {
       </div>
       <div className="flex items-baseline gap-2">
         <span className="text-xs font-bold text-text">{fmtUsd(item.value)}</span>
-        <span className="text-[10px] font-semibold text-text-muted">{percentage.toFixed(0)}%</span>
+        <span className="text-xs font-semibold text-text-muted">{percentage.toFixed(0)}%</span>
       </div>
     </div>
   )
@@ -326,27 +326,8 @@ export default function Stats() {
   const previousAverage = previous.length ? previousUsd / previous.length : 0
   const change = (value: number, before: number) => before > 0 ? (value - before) / before * 100 : null
   const delta = change(periodUsd, previousUsd)
-  const countByDay = new Map<string, number>()
-  const membersByDay = new Map<string, Set<string>>()
-  const profilesByDay = new Map<string, number>()
-  for (const profit of current) {
-    const day = localDayKey(new Date(profit.createdAt))
-    countByDay.set(day, (countByDay.get(day) ?? 0) + 1)
-    const members = membersByDay.get(day) ?? new Set()
-    members.add(profit.workerId)
-    membersByDay.set(day, members)
-  }
   const newProfiles = anketas.filter(profile => Date.parse(profile.createdAt) >= rangeStart)
   const oldProfiles = anketas.filter(profile => Date.parse(profile.createdAt) >= +previousStart && Date.parse(profile.createdAt) < rangeStart)
-  for (const profile of newProfiles) {
-    const day = localDayKey(new Date(profile.createdAt))
-    profilesByDay.set(day, (profilesByDay.get(day) ?? 0) + 1)
-  }
-  const series = dailyData.map(day => {
-    const key = localDayKey(day.date)
-    const count = countByDay.get(key) ?? 0
-    return { usd: day.usd, count, average: count ? day.usd / count : 0, members: membersByDay.get(key)?.size ?? 0, profiles: profilesByDay.get(key) ?? 0 }
-  })
   const activeMembers = new Set(current.map(profit => profit.workerId)).size
   const olderMembers = new Set(previous.map(profit => profit.workerId)).size
   const cards = [
@@ -383,7 +364,6 @@ export default function Stats() {
             <p className="metric-detail stats-metric-copy">
               {compare && variation !== null ? <><Delta value={variation} /> {t('stats_compare_period')}</> : detail}
             </p>
-            {series.some(point => point[key] !== 0) && <MiniSpark values={series.map(point => point[key])} stretch />}
           </article>
         ))}
       </section>
@@ -487,7 +467,9 @@ export default function Stats() {
             </div>
             <div className="mt-3 pt-3 border-t border-border/70 flex items-center justify-between gap-2 text-xs text-text-muted flex-wrap">
               <span>{t('stats_sessions_label')} <b className="text-text">{fmtClock(sessionTotalMs)}</b> · {t('stats_all_time')(sessions.length)}</span>
-              <span>{t('stats_daily_target')(fmtUsd(dailyTargetUsd))}</span>
+              <span>{t('stats_daily_target')(fmtUsd(dailyTargetUsd))}
+                {totalRub >= 150 && <small className="block text-xs text-text-muted">{t('goal_rule')}</small>}
+              </span>
               {sessionRate > 0 && <span className="font-bold" style={{ color: 'var(--ui-accent)' }}>{t('per_hour')(fmtUsd(sessionRate))}</span>}
         </div>
       </div>
@@ -607,7 +589,7 @@ export default function Stats() {
               <span className="text-xs text-text-muted">{levelInfo.currentXp.toLocaleString()} / {levelInfo.neededXp.toLocaleString()} ₴</span>
             </div>
             <div className="h-2 bg-text/10 rounded-full overflow-hidden mb-2">
-              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'var(--ui-accent)' }} />
+              <div className="h-full rounded-full transition-colors duration-700" style={{ width: `${levelInfo.progress * 100}%`, background: 'var(--ui-accent)' }} />
             </div>
             <p className="text-text-muted text-xs">{Math.round(levelInfo.neededXp - levelInfo.currentXp).toLocaleString()} ₴ {t('level_to_next')(levelInfo.level + 1)}</p>
           </div>
@@ -622,16 +604,16 @@ export default function Stats() {
               <div className="grid grid-cols-2 gap-3">
                 {bestDay && (
                   <div className="bg-text/5 rounded-xl p-3 hover:bg-text/10 transition-colors">
-                    <p className="text-text-muted text-[10px] uppercase tracking-wide mb-1">{t('stats_best_day')}</p>
+                    <p className="text-text-muted text-xs uppercase tracking-wide mb-1">{t('stats_best_day')}</p>
                     <p className="text-base font-bold text-text">{fmtUsd(bestDay.usd)}</p>
-                    <p className="text-text-muted text-[10px]">{fmtUah(usdToUah(bestDay.usd, u2ua))}</p>
+                    <p className="text-text-muted text-xs">{fmtUah(usdToUah(bestDay.usd, u2ua))}</p>
                     <p className="text-text-muted text-xs mt-0.5">{bestDay.date}</p>
                   </div>
                 )}
                 <div className="bg-text/5 rounded-xl p-3 hover:bg-text/10 transition-colors">
-                  <p className="text-text-muted text-[10px] uppercase tracking-wide mb-1">{t('stats_avg_deal')}</p>
+                  <p className="text-text-muted text-xs uppercase tracking-wide mb-1">{t('stats_avg_deal')}</p>
                   <p className="text-base font-bold text-text">{fmtUsd(avgUsd)}</p>
-                  <p className="text-text-muted text-[10px]">{fmtUah(usdToUah(avgUsd, u2ua))}</p>
+                  <p className="text-text-muted text-xs">{fmtUah(usdToUah(avgUsd, u2ua))}</p>
                   <p className="text-text-muted text-xs mt-0.5">{t('stats_deals_total')(profits.length)}</p>
                 </div>
               </div>
@@ -649,7 +631,7 @@ export default function Stats() {
                 {trackedWorkers.map(({ w, ms, earnedUsd, rate }) => {
                   const pct = sessionProfitUsd > 0 ? (earnedUsd / sessionProfitUsd) * 100 : 0
                   return (
-                    <button key={w.id} onClick={() => navigate(`/workers/${w.id}`)} className="flex items-center gap-3 text-left w-full rounded-xl p-2 hover:bg-text/5 transition-all duration-200">
+                    <button key={w.id} onClick={() => navigate(`/workers/${w.id}`)} className="flex items-center gap-3 text-left w-full rounded-xl p-2 hover:bg-text/5 transition-colors duration-200">
                       <WorkerRankBadge totalUah={usdToUah(rubToUsd(w.totalProfit, r2u), u2ua)} />
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-baseline mb-1">
@@ -657,11 +639,11 @@ export default function Stats() {
                           <span className="text-xs text-text-muted whitespace-nowrap ml-2">{fmtClock(ms)}</span>
                         </div>
                         <div className="h-1.5 bg-text/10 rounded-full overflow-hidden">
-                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: 'var(--ui-accent)' }} />
+                          <div className="h-full rounded-full transition-colors duration-500" style={{ width: `${pct}%`, background: 'var(--ui-accent)' }} />
                         </div>
                         <div className="flex justify-between items-baseline mt-1">
                           <span className="text-xs font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(earnedUsd)}</span>
-                          {rate > 0 && <span className="text-[10px] text-text-muted">{t('per_hour')(fmtUsd(rate))}</span>}
+                          {rate > 0 && <span className="text-xs text-text-muted">{t('per_hour')(fmtUsd(rate))}</span>}
                         </div>
                       </div>
                     </button>
@@ -669,7 +651,7 @@ export default function Stats() {
                 })}
                 <button
                   onClick={clearSessions}
-                  className="text-center text-[10px] text-text-muted hover:text-danger transition-colors"
+                  className="text-center text-xs text-text-muted hover:text-danger transition-colors"
                 >
                   {t('clear_all')}
                 </button>
@@ -687,7 +669,7 @@ export default function Stats() {
                 </div>
                 <button
                   onClick={clearSessions}
-                  className="text-[10px] text-text-muted hover:text-danger transition-colors"
+                  className="text-xs text-text-muted hover:text-danger transition-colors"
                 >
                   {t('clear')}
                 </button>
@@ -707,7 +689,7 @@ export default function Stats() {
                         <div className="flex items-baseline gap-2">
                           <p className="text-xs font-medium text-text">{w ? w.name : ''}{w ? ' · ' : ''}{fmtClock(s.durationMs)}</p>
                         </div>
-                        <p className="text-[10px] text-text-muted truncate">
+                        <p className="text-xs text-text-muted truncate">
                           {new Date(s.endedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
                           {' · '}{new Date(s.endedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
                         </p>
@@ -715,7 +697,7 @@ export default function Stats() {
                       {usd > 0 ? (
                         <span className="text-xs font-bold" style={{ color: 'var(--ui-accent)' }}>+{fmtUsd(usd)}</span>
                       ) : (
-                        <span className="text-[10px] text-text-muted">—</span>
+                        <span className="text-xs text-text-muted">—</span>
                       )}
                     </div>
                   )

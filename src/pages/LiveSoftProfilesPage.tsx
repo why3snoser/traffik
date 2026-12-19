@@ -10,7 +10,7 @@ import { useT } from '@/i18n'
 function LiveSoftProfilesList({ workerId }: { workerId: string }) {
   const t = useT()
   const worker = useStore(state => state.workers.find(item => item.id === workerId))
-  const { profiles, status, premiumReady, premiumIssue, marked, subscriptions, privateCards, subscription } = useLiveSoftProfiles(workerId, true)
+  const { profiles, status, lastCheck, retry, premiumReady, premiumIssue, marked, subscriptions, privateCards, subscription } = useLiveSoftProfiles(workerId, true)
   const [layout, setLayout] = useState<LocationLayout>('list')
   const groups: { name: string; age?: number | null; profiles: SoftProfile[] }[] = []
   const groupByName = new Map<string, typeof groups[number]>()
@@ -38,7 +38,7 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
           className="mb-5 flex size-9 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:border-accent/40 hover:text-text">
           <ArrowLeft size={18} aria-hidden="true" />
         </Link>
-        <h1 className="design-heading text-2xl font-bold text-text">Live from soft</h1>
+        <h1 className="design-heading text-2xl font-bold text-text">{t('synced_profiles')}</h1>
         {worker && <p className="mt-1 break-words text-sm text-text-muted">{worker.name}</p>}
       </header>
 
@@ -73,6 +73,12 @@ function LiveSoftProfilesList({ workerId }: { workerId: string }) {
         <div className="flex flex-col items-center justify-center gap-3 py-12 text-text-muted" role="status">
           <User size={32} aria-hidden="true" />
           <p className="text-sm">{message}</p>
+          {status !== 'loading' && lastCheck && (
+            <>
+              <p className="text-xs">{t('last_check')} · {lastCheck.toLocaleTimeString()}</p>
+              <button type="button" className="workspace-button" onClick={retry}>{t('try_again')}</button>
+            </>
+          )}
         </div>
       )}
     </div>

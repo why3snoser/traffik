@@ -49,7 +49,7 @@ function Metric({ tone, label, value, context, hint, visual, link, href }: {
   value: ReactNode
   context?: ReactNode
   hint?: string
-  visual: ReactNode
+  visual?: ReactNode
   link: string
   href: string
 }) {
@@ -61,7 +61,7 @@ function Metric({ tone, label, value, context, hint, visual, link, href }: {
           <div className="dashboard-metric-value">{value}</div>
           <div className="dashboard-metric-context">{context}</div>
         </div>
-        <div className="dashboard-metric-mini">{visual}</div>
+        {visual && <div className="dashboard-metric-mini">{visual}</div>}
       </div>
       <Link to={href} className="dashboard-more">{link}</Link>
     </article>
@@ -82,7 +82,6 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
   const todayKey = localDayKey(today)
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
   const priorMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-  const thirdMonth = new Date(today.getFullYear(), today.getMonth() - 2, 1)
   const allRecords = useMemo(() => {
     const parsed: OperationPoint[] = []
     for (const profit of profits) {
@@ -100,7 +99,6 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
 
   const daily = new Map<string, number>()
   const typeCount = new Map<ProfitType, number>()
-  const monthlyUsd = [0, 0, 0]
   let previousMonthCount = 0
   let scopedUsd = 0
   for (const { date, usd, type } of records) {
@@ -108,13 +106,9 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
     daily.set(day, (daily.get(day) ?? 0) + usd)
     scopedUsd += usd
     if (date >= monthStart) {
-      monthlyUsd[2] += usd
       typeCount.set(type, (typeCount.get(type) ?? 0) + 1)
     } else if (date >= priorMonth) {
-      monthlyUsd[1] += usd
       previousMonthCount += 1
-    } else if (date >= thirdMonth) {
-      monthlyUsd[0] += usd
     }
   }
 
@@ -125,9 +119,8 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
     return { usd: daily.get(key) ?? 0, active: daily.has(key) }
   })
 
-  const totalUsd = scope === 'all' ? rubToUsd(workers.reduce((sum, worker) => sum + worker.totalProfit, 0), fromRub) : scopedUsd
+  const totalUsd = scopedUsd
   const todayUsd = daily.get(todayKey) ?? 0
-  const monthChange = deltaPercent(monthlyUsd[2], monthlyUsd[1])
   const dayChange = deltaPercent(todayUsd, readings[5].usd)
   const activeWeek = Math.round(readings.filter(item => item.active).length / readings.length * 100)
 
@@ -183,8 +176,7 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
       <div className="dashboard-board">
         <section className="dashboard-metrics" aria-label={t('stats_overview')}>
           <Metric tone="featured" label={t('fin_total_income')} value={currency(totalUsd)} href="/finance" link={t('fin_history')}
-            visual={<MiniBars data={monthlyUsd} />} context={monthChange === null ? fmtUah(usdToUah(totalUsd, toUah)) :
-              <><Delta value={monthChange} /> <span className="metric-compare-caption">{t('dashboard_month_compare')}</span></>} />
+            context={fmtUah(usdToUah(totalUsd, toUah))} />
           <Metric tone="white" label={t('stats_today')} value={currency(todayUsd)} href="/stats" link={t('fin_analytics')}
             visual={<MiniSpark values={readings.map(item => item.usd)} />} context={dayChange === null ? fmtUah(usdToUah(todayUsd, toUah)) :
               <><Delta value={dayChange} /> <span className="metric-compare-caption">{t('dashboard_yesterday_compare')}</span></>} />
