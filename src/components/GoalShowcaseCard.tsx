@@ -2,8 +2,9 @@ import { fmtUsd } from '@/types'
 import { motion } from 'framer-motion'
 import { ArrowUpRight, Check, Target, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
-import { goalAmount, type GoalProgress } from '@/lib/goalProgress'
-import { ANGELINA_PHOTOS, BUSINKA_GOAL_ID, getGoalMedia, goalImageError, goalPortraitStyle } from '@/lib/goalImage'
+import { goalAmounts, type GoalProgress } from '@/lib/goalProgress'
+import { BUSINKA_GOAL_ID, getGoalMedia, goalImageError, goalPortraitStyle } from '@/lib/goalImage'
+import { MemoryCover } from './MemoryCover'
 import { GoalWhiteHeart } from './GoalWhiteHeart'
 
 interface GoalShowcaseCardProps {
@@ -14,29 +15,25 @@ interface GoalShowcaseCardProps {
 
 export function GoalShowcaseCard({ item, onDelete, onOpen }: GoalShowcaseCardProps) {
   const t = useT()
-  const { goal, saved, target, percent, reached } = item
+  const { goal, percent, reached } = item
+  const amounts = goalAmounts(item)
   const { imageUrl } = getGoalMedia(goal)
   const album = goal.id === BUSINKA_GOAL_ID
   const photo = goal.imageFit === 'cover' || !!goalPortraitStyle(imageUrl)
   const amount = goal.alreadyOwned
     ? goal.purchasePriceUsd != null ? fmtUsd(goal.purchasePriceUsd) : t('goal_status_reached')
-    : t('goal_saved_of')(goalAmount(saved), goalAmount(target))
+    : t('goal_saved_of')(amounts.saved, amounts.target)
   return (
     <article className="goal-entry" data-memory={album || undefined}>
       <button type="button" className="goal-entry-open" onClick={onOpen}>
-        {album && <span className="memory-cover" aria-hidden="true">
-          <img src={ANGELINA_PHOTOS.withCat} alt="" />
-          <img src={imageUrl} alt="" onError={goalImageError} />
-        </span>}
-        {!album && <span className="goal-entry-art">
+        {album ? <MemoryCover imageUrl={imageUrl} /> : <span className="goal-entry-art">
           {imageUrl ? (
             <img src={imageUrl} alt="" draggable={false} onError={goalImageError}
               style={photo ? { objectFit: 'cover', objectPosition: goal.imagePosition ?? 'center' } : undefined} />
           ) : <Target size={40} strokeWidth={1.5} />}
         </span>}
         <span className="goal-entry-text">
-          <strong>{goal.title}{goal.id === BUSINKA_GOAL_ID && <GoalWhiteHeart />}</strong>
-          {album && <span className="text-sm text-text-muted">{t('album').album}</span>}
+          <strong>{goal.title}{album && <GoalWhiteHeart />}</strong>
           {!album && goal.description && <span className="line-clamp-2 text-sm text-text-muted">{goal.description}</span>}
         </span>
         <span className="goal-entry-progress">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, ChevronLeft, ChevronRight, Expand, Heart, Play, X } from 'lucide-react'
 import { useT } from '@/i18n'
 import { ANGELINA_PHOTOS } from '@/lib/goalImage'
-import { goalAmount, type GoalProgress } from '@/lib/goalProgress'
+import { goalAmounts, type GoalProgress } from '@/lib/goalProgress'
 import { playSound } from '@/lib/uiSounds'
 import type { GoalVariant } from '@/types'
 import { GoalWhiteHeart } from './GoalWhiteHeart'
@@ -28,7 +28,8 @@ export function MemoryAlbum({ item, frames }: { item: GoalProgress; frames: Goal
   const count = photos.length
   const index = Math.max(0, photos.findIndex(frame => frame.id === selected))
   const current = photos[index]
-  const { goal, saved, target, remaining, percent } = item
+  const { goal, percent } = item
+  const amounts = goalAmounts(item)
 
   function caption(frame: GoalVariant) {
     if (frame.image === ANGELINA_PHOTOS.sunset) return words.sunset
@@ -96,13 +97,10 @@ export function MemoryAlbum({ item, frames }: { item: GoalProgress; frames: Goal
 
   return (
     <section className="memory-album">
-      <div className="memory-light" aria-hidden="true">
-        {remote.filter(frame => !ready.includes(frame.image) && !missing.includes(frame.image)).map(frame => (
-          <img key={frame.image} hidden src={frame.image} alt="" onError={() => unavailable(frame.image)}
-            onLoad={() => setReady(prev => [...prev, frame.image])} />
-        ))}
-        {photos.map(frame => <img key={frame.id} alt="" src={frame.image} data-lit={frame === current} />)}
-      </div>
+      {remote.filter(frame => !ready.includes(frame.image) && !missing.includes(frame.image)).map(frame => (
+        <img key={frame.image} hidden src={frame.image} alt="" onError={() => unavailable(frame.image)}
+          onLoad={() => setReady(prev => [...prev, frame.image])} />
+      ))}
       <div className="memory-intro">
         <div className="memory-caption"><Camera size={16} strokeWidth={1.6} />{words.album}</div>
         <h1>{goal.title}<GoalWhiteHeart /></h1>
@@ -119,7 +117,7 @@ export function MemoryAlbum({ item, frames }: { item: GoalProgress; frames: Goal
             return (
               <div className="memory-print" key={frame.id} data-side={side} data-video={!!frame.video} aria-hidden={!active}>
                 <button type="button" className="memory-shot" tabIndex={active ? 0 : -1}
-                  aria-label={active ? frame.video ? words.guitar : words.expand : caption(frame)}
+                  aria-label={active && !frame.video ? words.expand + ' · ' + caption(frame) : caption(frame)}
                   onClick={() => {
                     if (!active) return choose(i)
                     viewer.current?.showModal()
@@ -128,9 +126,6 @@ export function MemoryAlbum({ item, frames }: { item: GoalProgress; frames: Goal
                   <img src={frame.image} alt="" draggable={false} onError={() => unavailable(frame.image)} />
                   {frame.video ? <Play fill="currentColor" /> : active && <Expand size={16} />}
                 </button>
-                <div className="memory-note" aria-hidden="true">
-                  <span>{caption(frame)}</span><Heart strokeWidth={1.5} size={18} />
-                </div>
               </div>
             )
           })}
@@ -155,15 +150,15 @@ export function MemoryAlbum({ item, frames }: { item: GoalProgress; frames: Goal
 
       <div className="memory-savings">
         <div className="memory-value">
-          <span>{t('goal_collected')}</span><strong>{goalAmount(saved)}</strong>
-          <span>{t('goal_kicker')}</span><strong>{goalAmount(target)}</strong>
+          <span>{t('goal_collected')}</span><strong>{amounts.saved}</strong>
+          <span>{t('goal_kicker')}</span><strong>{amounts.target}</strong>
         </div>
         <div role="progressbar" className="memory-track" aria-label={t('goal_feat_progress')}
-          aria-valuenow={percent} aria-valuetext={t('goal_saved_of')(goalAmount(saved), goalAmount(target))}>
+          aria-valuenow={percent} aria-valuetext={t('goal_saved_of')(amounts.saved, amounts.target)}>
           <span style={{ width: percent + '%' }}><Heart size={17} fill="currentColor" /></span>
         </div>
         <div className="memory-remaining">
-          <span>{item.reached ? t('goal_status_reached') : t('goal_feat_remaining') + ' · ' + goalAmount(remaining)}</span>
+          <span>{item.reached ? t('goal_status_reached') : t('goal_feat_remaining') + ' · ' + amounts.remaining}</span>
           <b>{percent}%</b>
         </div>
       </div>

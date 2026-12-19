@@ -1,4 +1,4 @@
-import { goalAmount, type GoalProgress } from '@/lib/goalProgress'
+import { goalAmounts, type GoalProgress } from '@/lib/goalProgress'
 import { useEffect, useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import NumberFlow from '@number-flow/react'
@@ -71,6 +71,7 @@ export function GoalGauge({ item }: { item?: GoalProgress }) {
   const id = useId()
   const open = useStore(s => s.setOpenedGoalId)
   const goal = item?.goal
+  const amounts = item && goalAmounts(item)
   const percentage = item?.percent ?? 0
   const value = useMotionValue(0)
   const reduced = useReducedMotion()
@@ -92,10 +93,10 @@ export function GoalGauge({ item }: { item?: GoalProgress }) {
       <header className="dashboard-panel-head">
         <h2>{t('dashboard_goal')} <WidgetInfo text={t('dashboard_goal_hint')} /></h2>
       </header>
-      {goal && item ? (
+      {goal && amounts ? (
         <>
           <div className="goal-meter" role="progressbar" aria-label={goal.title} aria-valuenow={Math.round(percentage)}
-            aria-valuetext={t('goal_saved_of')(goalAmount(item.saved), goalAmount(item.target))}>
+            aria-valuetext={t('goal_saved_of')(amounts.saved, amounts.target)}>
             <svg viewBox="0 0 240 136" aria-hidden="true">
               <defs>
                 <linearGradient id={`gauge-${id}`}>
@@ -123,7 +124,7 @@ export function GoalGauge({ item }: { item?: GoalProgress }) {
             </svg>
             <div className="goal-meter-caption" aria-hidden="true">
               <strong><NumberFlow value={Math.round(percentage)} suffix="%" /></strong>
-              <small>{goalAmount(item.saved)} / {goalAmount(item.target)}</small>
+              <small>{amounts.saved} / {amounts.target}</small>
             </div>
           </div>
           <div className="goal-meter-note">

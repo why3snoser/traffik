@@ -1,5 +1,7 @@
-import { getGoalMedia, goalImageError } from '@/lib/goalImage'
-import { allocateGoals, currentGoal, goalAmount } from '@/lib/goalProgress'
+import { MemoryCover, MemoryProgress } from './MemoryCover'
+import { GoalWhiteHeart } from './GoalWhiteHeart'
+import { BUSINKA_GOAL_ID, getGoalMedia, goalImageError } from '@/lib/goalImage'
+import { allocateGoals, currentGoal, goalAmounts, type GoalProgress } from '@/lib/goalProgress'
 import { Avatar } from '@/components/Avatar'
 import { playSound, setSoundsEnabled, soundsEnabled } from '@/lib/uiSounds'
 import { useMemo, useState } from 'react'
@@ -22,6 +24,53 @@ export type ProfileIncome = {
   daily: number[]
 }
 
+function ProfileGoalPreview({ item, onOpen }: { item: GoalProgress; onOpen: (id: string) => void }) {
+  const t = useT()
+  const { goal, percent } = item
+  const { imageUrl } = getGoalMedia(goal)
+  const { saved, target } = goalAmounts(item)
+  const amount = t('goal_saved_of')(saved, target)
+  const album = goal.id === BUSINKA_GOAL_ID
+
+  return (
+    <section className="dashboard-panel profile-goal-preview" data-memory={album || undefined}>
+      <button type="button" className="profile-goal-open" onClick={() => onOpen(goal.id)}
+        aria-label={[t('goal_open'), goal.title, amount, percent + '%'].join(' · ')}>
+        {album ? <MemoryCover imageUrl={imageUrl} /> : (
+          <span className="profile-goal-icon" aria-hidden="true">
+            {imageUrl ? <img src={imageUrl} alt="" className="size-full rounded-[inherit] object-contain" onError={goalImageError} /> : goal.emoji}
+          </span>
+        )}
+        <span className="profile-goal-text">
+          <span>{t('dashboard_goal')}</span>
+          <strong>{goal.title}{album && <GoalWhiteHeart />}</strong>
+        </span>
+        {album && (
+          <>
+            <span className="memory-sum">
+              <span>{t('goal_collected')}</span>
+              <span><b>{saved}</b> / {target}</span>
+            </span>
+            <MemoryProgress percent={percent} />
+          </>
+        )}
+        <ArrowUpRight size={19} aria-hidden="true" />
+      </button>
+      {!album && (
+        <>
+          <div className="profile-level-label">
+            <span>{amount}</span>
+            <strong>{percent}%</strong>
+          </div>
+          <div className="profile-progress-track" role="progressbar" aria-label={goal.title} aria-valuenow={percent}>
+            <span style={{ width: percent + '%' }} />
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
 export function ProfileOverview({ profile, income, operationCount, levelInfo, dark, setDark, onOpenCard, onEditRates, onOpenGoal }: {
   profile: UserProfile
   income: ProfileIncome
@@ -38,9 +87,6 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
   const SoundIcon = soundOn ? Volume2 : VolumeX
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
   const active = currentGoal(allocateGoals(profile.goals, income.totalUsd))
-  const goal = active?.goal
-  const progress = active?.percent ?? 0
-  const { imageUrl } = getGoalMedia(goal)
   const levelProgress = Math.round(Math.max(0, Math.min(1, levelInfo.progress)) * 100)
 
   return (
@@ -72,27 +118,7 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
             </div>
           </div>
         </section>
-        {goal && active && (
-          <section className="dashboard-panel profile-goal-preview">
-            <button type="button" onClick={() => onOpenGoal(goal.id)} className="profile-goal-open">
-              <span className="profile-goal-icon" aria-hidden="true">
-                {imageUrl ? <img src={imageUrl} alt="" className="size-full rounded-[inherit] object-contain" onError={goalImageError} /> : goal.emoji}
-              </span>
-              <span className="profile-goal-text">
-                <span>{t('dashboard_goal')}</span>
-                <strong>{goal.title}</strong>
-              </span>
-              <ArrowUpRight size={19} aria-hidden="true" />
-            </button>
-            <div className="profile-level-label">
-              <span>{t('goal_saved_of')(goalAmount(active.saved), goalAmount(active.target))}</span>
-              <strong>{progress}%</strong>
-            </div>
-            <div className="profile-progress-track" role="progressbar" aria-label={goal.title} aria-valuenow={progress}>
-              <span style={{ width: `${progress}%` }} />
-            </div>
-          </section>
-        )}
+        {active && <ProfileGoalPreview item={active} onOpen={onOpenGoal} />}
       </div>
 
       <div className="profile-overview-column">

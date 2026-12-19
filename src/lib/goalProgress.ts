@@ -1,4 +1,4 @@
-import type { Goal } from '@/types'
+import { fmtUsd, type Goal } from '@/types'
 
 // Keep the stored goals intact. Recompute the queue on income, rate or order changes.
 export function allocateGoals(goals: readonly Goal[], incomeUsd: number) {
@@ -24,7 +24,9 @@ export function currentGoal(queue: GoalProgress[]) {
   return valid.find(item => !item.reached) ?? valid[valid.length - 1]
 }
 
-const dollars = new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2,
-})
-export const goalAmount = (value: number) => dollars.format(value)
+// Show complete dollars only. The queue and completion status still use cents.
+export function goalAmounts(item: GoalProgress) {
+  const target = Math.ceil(item.target)
+  const saved = item.reached ? target : Math.floor(item.saved)
+  return { saved: fmtUsd(saved), target: fmtUsd(target), remaining: fmtUsd(target - saved) }
+}

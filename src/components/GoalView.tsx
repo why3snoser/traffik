@@ -1,5 +1,5 @@
 import { MemoryAlbum } from './MemoryAlbum'
-import { allocateGoals, goalAmount } from '@/lib/goalProgress'
+import { allocateGoals, goalAmounts } from '@/lib/goalProgress'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { playSound } from '@/lib/uiSounds'
@@ -205,7 +205,8 @@ export default function GoalView({ goalId }: { goalId: string }) {
   const whiteHeart = current.id === BUSINKA_GOAL_ID
   const album = whiteHeart && variants.length > 0
 
-  const { saved, target, remaining, percent, reached } = item
+  const { percent, reached } = item
+  const amounts = goalAmounts(item)
 
   function selectView(id: string) {
     if (id === variant?.id) return
@@ -280,7 +281,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
                   </div>
                   <div className="goal-view-progress-track" role="progressbar" aria-label={t('goal_feat_progress')}
                     aria-valuenow={Math.round(percent)}
-                    aria-valuetext={current.alreadyOwned ? t('goal_status_reached') : t('goal_saved_of')(goalAmount(saved), goalAmount(target))}>
+                    aria-valuetext={current.alreadyOwned ? t('goal_status_reached') : t('goal_saved_of')(amounts.saved, amounts.target)}>
                     <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: percent / 100 }}
                       transition={{ duration: reduced ? 0 : .68, ease: [0.16, 1, 0.3, 1] }} />
                   </div>
@@ -290,9 +291,9 @@ export default function GoalView({ goalId }: { goalId: string }) {
                     </dl>
                   )}
                   {!current.alreadyOwned && <dl className="goal-view-amounts">
-                    <div><dt>{t('goal_collected')}</dt><dd>{goalAmount(saved)}</dd></div>
-                    <div><dt>{t('goal_kicker')}</dt><dd>{goalAmount(target)}</dd></div>
-                    <div><dt>{t('goal_feat_remaining')}</dt><dd>{goalAmount(remaining)}</dd></div>
+                    <div><dt>{t('goal_collected')}</dt><dd>{amounts.saved}</dd></div>
+                    <div><dt>{t('goal_kicker')}</dt><dd>{amounts.target}</dd></div>
+                    <div><dt>{t('goal_feat_remaining')}</dt><dd>{amounts.remaining}</dd></div>
                   </dl>}
                 </div>
               </motion.section>
