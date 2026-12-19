@@ -1,3 +1,4 @@
+import { allocateGoals } from '@/lib/goalProgress'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { Plus, Target, Trash2, Copy, Key, Mail, Link2, Import } from 'lucide-react'
 import { useStore } from '@/store'
@@ -67,7 +68,7 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
   const [rubRate, setRubRate] = useState(String(r2u))
   const [uahRate, setUahRate] = useState(String(u2ua))
   const [showConfetti, setShowConfetti] = useState(false)
-  const previousIncome = useRef<number | null>(null)
+  const previousCompleted = useRef<Set<string> | null>(null)
   const [savingRates, setSavingRates] = useState(false)
   const [rateError, setRateError] = useState<'rub' | 'uah' | 'save' | null>(null)
   const rubInput = useRef<HTMLInputElement>(null)
@@ -127,14 +128,16 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
     }
   }, [profits, today, monthStart, r2u, u2ua])
   const { totalUsd } = income
+  const queue = useMemo(() => allocateGoals(profile.goals, totalUsd), [profile.goals, totalUsd])
   const levelInfo = getLevelInfo(income.totalUah)
 
   useEffect(() => {
-    const before = previousIncome.current
-    previousIncome.current = totalUsd
-    if (before !== null && profile.goals.some(goal => before < goal.targetAmount && totalUsd >= goal.targetAmount)
+    const before = previousCompleted.current
+    const completed = new Set(queue.filter(item => item.reached).map(item => item.goal.id))
+    previousCompleted.current = completed
+    if (before && [...completed].some(id => !before.has(id))
       && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setShowConfetti(true)
-  }, [profile.goals, totalUsd])
+  }, [queue])
 
   useEffect(() => {
     if (!showConfetti) return
@@ -143,8 +146,8 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
   }, [showConfetti])
 
   const handleAddGoal = () => {
-    const target = parseFloat(goalAmount.replace(',', '.'))
-    if (!goalTitle.trim() || !target) return
+    const target = Number(goalAmount.replace(',', '.'))
+    if (!goalTitle.trim() || !Number.isSafeInteger(Math.round(target * 100)) || target < 0.01) return
     addGoal({ title: goalTitle.trim(), emoji: goalEmoji, targetAmount: target, savedAmount: 0, color: goalColor, imageUrl: goalImageUrl.trim() || undefined, imagePosition: goalImageUrl.trim() ? goalImagePos : undefined, description: goalDesc.trim() || undefined })
     setGoalTitle(''); setGoalAmount(''); setGoalImageUrl(''); setGoalImagePos('center 40%'); setGoalDesc(''); setShowAddGoal(false)
   }
@@ -227,17 +230,18 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
           {profile.goals.length === 0 ? (
             <p className="worker-directory-empty">{t('goals_empty')}</p>
           ) : (
-            <div className="profile-goal-grid">
-              {profile.goals.map(goal => (
-                <GoalShowcaseCard
-                  key={goal.id}
-                  goal={goal}
-                  totalUsd={totalUsd}
-                  fmtUsd={fmtUsd}
-                  onDelete={deleteGoal}
-                  onOpen={() => setOpenedGoalId(goal.id)}
-                />
-              ))}
+            <div>
+              <p className="mb-4 text-sm text-text-muted">{t('dashboard_goal_hint')}</p>
+              <div className="profile-goal-grid">
+                {queue.map(item => (
+                  <GoalShowcaseCard
+                    key={item.goal.id}
+                    item={item}
+                    onDelete={deleteGoal}
+                    onOpen={() => setOpenedGoalId(item.goal.id)}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </section>
@@ -250,7 +254,7 @@ export default function Profile({ dark, setDark }: { dark: boolean; setDark: (da
         title={t('new_goal')}
         centerOnDesktop
         footer={
-          <button onClick={handleAddGoal} disabled={!goalTitle.trim() || !goalAmount} className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40 shadow-glow">{t('goal_add_btn')}</button>
+          <button onClick={handleAddGoal} disabled={!goalTitle.trim() || !(Number(goalAmount.replace(',', '.')) >= 0.01)} className="w-full btn-gradient rounded-2xl py-3.5 font-semibold disabled:opacity-40 shadow-glow">{t('goal_add_btn')}</button>
         }
       >
         <div className="flex flex-col gap-4">

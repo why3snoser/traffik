@@ -1,3 +1,5 @@
+import { getGoalMedia, goalImageError } from '@/lib/goalImage'
+import { allocateGoals, currentGoal, goalAmount } from '@/lib/goalProgress'
 import { Avatar } from '@/components/Avatar'
 import { playSound, setSoundsEnabled, soundsEnabled } from '@/lib/uiSounds'
 import { useMemo, useState } from 'react'
@@ -35,10 +37,10 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
   const [soundOn, setSoundOn] = useState(soundsEnabled)
   const SoundIcon = soundOn ? Volume2 : VolumeX
   const { rubToUsd: r2u, usdToUah: u2ua } = profile.settings
-  const goals = profile.goals.filter(goal => Number.isFinite(goal.targetAmount) && goal.targetAmount > 0)
-  const goal = goals.find(goal => goal.targetAmount > income.totalUsd) ?? goals[0]
-  const saved = goal ? Math.min(goal.targetAmount, Math.max(0, income.totalUsd)) : 0
-  const progress = goal ? Math.round(saved / goal.targetAmount * 100) : 0
+  const active = currentGoal(allocateGoals(profile.goals, income.totalUsd))
+  const goal = active?.goal
+  const progress = active?.percent ?? 0
+  const { imageUrl } = getGoalMedia(goal)
   const levelProgress = Math.round(Math.max(0, Math.min(1, levelInfo.progress)) * 100)
 
   return (
@@ -70,10 +72,12 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
             </div>
           </div>
         </section>
-        {goal && (
+        {goal && active && (
           <section className="dashboard-panel profile-goal-preview">
             <button type="button" onClick={() => onOpenGoal(goal.id)} className="profile-goal-open">
-              <span className="profile-goal-icon" aria-hidden="true">{goal.emoji || '◎'}</span>
+              <span className="profile-goal-icon" aria-hidden="true">
+                {imageUrl ? <img src={imageUrl} alt="" className="size-full rounded-[inherit] object-contain" onError={goalImageError} /> : goal.emoji}
+              </span>
               <span className="profile-goal-text">
                 <span>{t('dashboard_goal')}</span>
                 <strong>{goal.title}</strong>
@@ -81,7 +85,7 @@ export function ProfileOverview({ profile, income, operationCount, levelInfo, da
               <ArrowUpRight size={19} aria-hidden="true" />
             </button>
             <div className="profile-level-label">
-              <span>{t('goal_saved_of')(fmtUsd(saved), fmtUsd(goal.targetAmount))}</span>
+              <span>{t('goal_saved_of')(goalAmount(active.saved), goalAmount(active.target))}</span>
               <strong>{progress}%</strong>
             </div>
             <div className="profile-progress-track" role="progressbar" aria-label={goal.title} aria-valuenow={progress}>

@@ -1,3 +1,4 @@
+import earbud from './earbud.svg'
 import type { CSSProperties } from 'react'
 import type { Goal, GoalVariant } from '@/types'
 
@@ -78,6 +79,13 @@ const angelinaMedia: Pick<GoalVariant, 'id' | 'label' | 'image' | 'video'>[] = [
 
 export function getGoalMedia(goal?: Goal): { imageUrl?: string; variants: GoalVariant[] } {
   const saved = goal?.variants ?? []
+  if (goal?.id === 'goal-earbuds') {
+    const local = (url?: string) => !url || /^https:\/\/ik\.imagekit\.io\/kqmrslzuq\/SOUND\/(left|right)-earbud\.png/.test(url) ? earbud : url
+    return {
+      imageUrl: local(goal.imageUrl),
+      variants: saved.map(variant => ({ ...variant, image: local(variant.image) })),
+    }
+  }
   if (goal?.id !== BUSINKA_GOAL_ID || goal.imageUrl !== ANGELINA_PHOTOS.portrait) {
     return { imageUrl: goal?.imageUrl, variants: saved }
   }
@@ -178,4 +186,13 @@ export function resolveGoalImage(source: GoalImageSource, floating = false): Goa
     fitClass: 'object-contain',
     style: scale === 1 ? {} : { transform: `scale(${scale})` },
   }
+}
+
+export function goalImageError(event: { currentTarget: HTMLImageElement }) {
+  const image = event.currentTarget
+  if (image.dataset.fallback) return
+  image.dataset.fallback = 'true'
+  image.src = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#92928c" stroke-width="4"><circle cx="50" cy="50" r="34"/><circle cx="50" cy="50" r="22"/><circle cx="50" cy="50" r="9"/></svg>'
+  )
 }

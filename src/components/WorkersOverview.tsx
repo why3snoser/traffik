@@ -1,3 +1,4 @@
+import { allocateGoals, currentGoal } from '@/lib/goalProgress'
 import { useMemo, useState, type ReactNode } from 'react'
 import NumberFlow from '@number-flow/react'
 import { BarChart3, Clock, Plus } from 'lucide-react'
@@ -146,9 +147,8 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
   const hours = Math.floor(sessionMs / 3600000)
   const minutes = Math.floor(sessionMs / 60000) % 60
   const sessionLabel = hours ? t('dur_hm')(hours, minutes) : t('dur_m')(minutes)
-  const goalTotal = allRecords.reduce((sum, record) => sum + record.usd, 0)
-  const goals = profile.goals.filter(goal => Number.isFinite(goal.targetAmount) && goal.targetAmount > 0)
-  const goal = goals.find(goal => goal.targetAmount > goalTotal) ?? goals[0]
+  const goalTotal = rubToUsd(profits.reduce((total, profit) => total + profit.myShare, 0), fromRub)
+  const activeGoal = currentGoal(allocateGoals(profile.goals, goalTotal))
   const types = Array.from(typeCount.entries(), ([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count)
   const monthlyCount = types.reduce((sum, item) => sum + item.count, 0)
   const volumeChange = deltaPercent(monthlyCount, previousMonthCount)
@@ -185,7 +185,7 @@ export function WorkersOverview({ onAdd }: { onAdd: () => void }) {
           <Metric tone="stone" label={t('stats_time_money')} value={pace > 0 ? t('per_hour')(fmtUsd(pace)) : '—'} href="/stats" link={t('stats_session_history')}
             visual={<MiniBars data={equalizer} equalizer />} context={sessionMs > 0 ? `${t('stats_sessions_label')} ${sessionLabel}` : t('no_data')} />
         </section>
-        <GoalGauge goal={goal} totalUsd={goalTotal} />
+        <GoalGauge item={activeGoal} />
         <MonthlyRevenue records={records} today={today} />
         <ActivityByTime records={records} today={today} />
         <OperationDonut title={t('dashboard_record_count')} hint={t('dashboard_type_hint')} counts={types}

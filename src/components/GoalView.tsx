@@ -1,13 +1,14 @@
+import { allocateGoals, goalAmount } from '@/lib/goalProgress'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Play, Target, X } from 'lucide-react'
 import { useStore } from '@/store'
-import { fmtUsd, rubToUsd } from '@/types'
+import { rubToUsd } from '@/types'
 import { useT } from '@/i18n'
 import { GoalPortrait } from '@/components/GoalPortrait'
 import { GoalWhiteHeart } from '@/components/GoalWhiteHeart'
-import { BUSINKA_GOAL_ID, getGoalMedia, goalPortraitStyle, resolveGoalImage, type GoalImageSource } from '@/lib/goalImage'
+import { BUSINKA_GOAL_ID, getGoalMedia, goalImageError, goalPortraitStyle, type GoalImageSource } from '@/lib/goalImage'
 import { lockBodyScroll, unlockBodyScroll } from '@/lib/bodyScrollLock'
 import './GoalView.css'
 
@@ -84,28 +85,6 @@ function GoalArtwork({ artwork, artworkId, earbuds, fromLeft, reduced }: {
   const portrait = goalPortraitStyle(artwork.image)
   const isPhoto = artwork.imageFit === 'cover' || !!portrait
 
-  if (earbuds && !artwork.video && !isPhoto) {
-    const { padClass, fitClass, style } = resolveGoalImage(artwork, true)
-    return (
-      <div className="goal-earbuds-stage">
-        <div className="goal-earbuds-ring" aria-hidden="true" />
-        <div className="goal-earbuds-halo" aria-hidden="true" />
-        <div className="goal-earbuds-frame">
-          <div className="goal-earbuds-float">
-            <div className={`goal-earbuds-fit ${padClass}`} style={style}>
-              {artwork.image ? (
-                <motion.img key={artworkId} src={artwork.image} alt={artwork.name} className={fitClass} draggable={false}
-                  initial={reduced ? false : { opacity: 0, scale: 1.24, rotate: fromLeft ? -20 : 20, x: fromLeft ? -35 : 35 }}
-                  animate={{ opacity: 1, scale: 1, rotate: 0, x: 0 }}
-                  transition={{ type: 'spring', stiffness: 240, damping: 22 }} />
-              ) : <span className="goal-media-emoji" aria-hidden="true">{artwork.emoji}</span>}
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   const format = artwork.video ? 'video' : isPhoto ? 'photo' : 'product'
   return (
     <div className="goal-artwork-stage" data-format={format}>
@@ -119,8 +98,8 @@ function GoalArtwork({ artwork, artworkId, earbuds, fromLeft, reduced }: {
         ) : artwork.image && portrait ? (
           <GoalPortrait src={artwork.image} alt={artwork.name} imageStyle={portrait} className="goal-artwork-photo" />
         ) : artwork.image ? (
-          <div className={isPhoto ? 'goal-artwork-photo' : 'goal-cutout'}>
-            <img src={artwork.image} alt={artwork.name} draggable={false}
+          <div className={isPhoto ? 'goal-artwork-photo' : 'goal-cutout'} style={earbuds && fromLeft ? { transform: 'scaleX(-1)' } : undefined}>
+            <img src={artwork.image} onError={goalImageError} alt={artwork.name} draggable={false}
               style={isPhoto && artwork.imagePosition ? { objectPosition: artwork.imagePosition } : undefined} />
           </div>
         ) : <span className="goal-media-emoji" aria-hidden="true">{artwork.emoji}</span>}
@@ -135,7 +114,10 @@ export default function GoalView({ goalId }: { goalId: string }) {
   const rate = useStore(s => s.profile.settings.rubToUsd)
   const profits = useStore(s => s.profits)
   const setOpenedGoalId = useStore(s => s.setOpenedGoalId)
-  const current = goals.find(goal => goal.id === goalId) ?? goals[0]
+  const totalUsd = rubToUsd(profits.reduce((sum, profit) => sum + profit.myShare, 0), rate)
+  const queue = allocateGoals(goals, totalUsd)
+  const item = queue.find(entry => entry.goal.id === goalId) ?? queue[0]
+  const current = item?.goal
   const [variantId, setVariantId] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -173,20 +155,15 @@ export default function GoalView({ goalId }: { goalId: string }) {
   const { imageUrl, variants } = getGoalMedia(current)
   const variant = variants.find(option => option.id === variantId) ?? variants[0]
   const image = variant?.image ?? imageUrl
-  const title = variant?.title ?? current.title
-  const description = variant?.description ?? current.description
+  const title = current.id === 'goal-earbuds' ? current.title : variant?.title ?? current.title
+  const description = current.id === 'goal-earbuds' ? current.description : variant?.description ?? current.description
   const color = variant?.color ?? current.color ?? '#777777'
   const earbuds = current.id === 'goal-earbuds'
   const mirror = earbuds && variant?.id === 'right'
   const thumbnails = variants.some(option => !!goalPortraitStyle(option.image) || !!option.video)
   const whiteHeart = current.id === BUSINKA_GOAL_ID
 
-  const totalUsd = rubToUsd(profits.reduce((sum, profit) => sum + profit.myShare, 0), rate)
-  const target = Number.isFinite(current.targetAmount) ? Math.max(0, current.targetAmount) : 0
-  const saved = Number.isFinite(totalUsd) ? Math.min(target, Math.max(0, totalUsd)) : 0
-  const remaining = target - saved
-  const percent = target > 0 ? saved / target * 100 : 0
-  const reached = target > 0 && remaining === 0
+  const { saved, target, remaining, percent, reached } = item
 
   function selectGoal(id: string) {
     if (id === current.id) return
@@ -255,14 +232,14 @@ export default function GoalView({ goalId }: { goalId: string }) {
                 </div>
                 <div className="goal-view-progress-track" role="progressbar" aria-label={t('goal_feat_progress')}
                   aria-valuenow={Math.round(percent)}
-                  aria-valuetext={t('goal_saved_of')(fmtUsd(saved), fmtUsd(target))}>
+                  aria-valuetext={t('goal_saved_of')(goalAmount(saved), goalAmount(target))}>
                   <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: percent / 100 }}
                     transition={{ duration: reduced ? 0 : .68, ease: [0.16, 1, 0.3, 1] }} />
                 </div>
                 <dl className="goal-view-amounts">
-                  <div><dt>{t('goal_collected')}</dt><dd>{fmtUsd(saved)}</dd></div>
-                  <div><dt>{t('goal_kicker')}</dt><dd>{fmtUsd(target)}</dd></div>
-                  <div><dt>{t('goal_feat_remaining')}</dt><dd>{fmtUsd(remaining)}</dd></div>
+                  <div><dt>{t('goal_collected')}</dt><dd>{goalAmount(saved)}</dd></div>
+                  <div><dt>{t('goal_kicker')}</dt><dd>{goalAmount(target)}</dd></div>
+                  <div><dt>{t('goal_feat_remaining')}</dt><dd>{goalAmount(remaining)}</dd></div>
                 </dl>
               </div>
             </motion.section>

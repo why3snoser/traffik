@@ -1,3 +1,4 @@
+import { goalAmount, type GoalProgress } from '@/lib/goalProgress'
 import { useEffect, useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import NumberFlow from '@number-flow/react'
@@ -7,7 +8,7 @@ import { tickStep } from 'd3-array'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { INTL_LOCALE, useLang, useProfitLabels, useT } from '@/i18n'
 import { useStore } from '@/store'
-import { fmtUsd, type Goal, type ProfitType } from '@/types'
+import { fmtUsd, type ProfitType } from '@/types'
 
 export type OperationPoint = {
   date: Date
@@ -65,12 +66,12 @@ export function WidgetInfo({ text }: { text: string }) {
 
 const gaugePath = 'M30 125 A90 90 0 0 1 210 125'
 
-export function GoalGauge({ goal, totalUsd }: { goal?: Goal; totalUsd: number }) {
+export function GoalGauge({ item }: { item?: GoalProgress }) {
   const t = useT()
   const id = useId()
   const open = useStore(s => s.setOpenedGoalId)
-  const saved = goal ? Math.min(goal.targetAmount, Math.max(0, totalUsd)) : 0
-  const percentage = goal ? saved / goal.targetAmount * 100 : 0
+  const goal = item?.goal
+  const percentage = item?.percent ?? 0
   const value = useMotionValue(0)
   const reduced = useReducedMotion()
   const stroke = useTransform(value, v => `${v} 100`)
@@ -91,10 +92,10 @@ export function GoalGauge({ goal, totalUsd }: { goal?: Goal; totalUsd: number })
       <header className="dashboard-panel-head">
         <h2>{t('dashboard_goal')} <WidgetInfo text={t('dashboard_goal_hint')} /></h2>
       </header>
-      {goal ? (
+      {goal && item ? (
         <>
           <div className="goal-meter" role="progressbar" aria-label={goal.title} aria-valuenow={Math.round(percentage)}
-            aria-valuetext={t('goal_saved_of')(fmtUsd(saved), fmtUsd(goal.targetAmount))}>
+            aria-valuetext={t('goal_saved_of')(goalAmount(item.saved), goalAmount(item.target))}>
             <svg viewBox="0 0 240 136" aria-hidden="true">
               <defs>
                 <linearGradient id={`gauge-${id}`}>
@@ -122,7 +123,7 @@ export function GoalGauge({ goal, totalUsd }: { goal?: Goal; totalUsd: number })
             </svg>
             <div className="goal-meter-caption" aria-hidden="true">
               <strong><NumberFlow value={Math.round(percentage)} suffix="%" /></strong>
-              <small>{fmtUsd(saved)} / {fmtUsd(goal.targetAmount)}</small>
+              <small>{goalAmount(item.saved)} / {goalAmount(item.target)}</small>
             </div>
           </div>
           <div className="goal-meter-note">

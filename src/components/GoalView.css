@@ -22,9 +22,7 @@
   height: 100%;
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background:
-    radial-gradient(ellipse at 24% 27%, color-mix(in srgb, var(--goal-accent) 10%, transparent) 0, transparent 60%),
-    radial-gradient(ellipse at 85% 84%, var(--mesh-b), transparent 54%);
+  background: rgb(var(--color-bg));
 }
 
 .goal-view-header, .goal-view-footer, .goal-view-scroll {
@@ -139,44 +137,7 @@
 .goal-artwork-photo > img { width: 100%; height: 100%; object-fit: cover; }
 .goal-artwork-video { width: 100%; max-height: 50svh; aspect-ratio: 16 / 9; background: #111; object-fit: contain; }
 
-.goal-earbuds-stage {
-  position: relative;
-  display: grid;
-  width: min(72%, 26rem, 46svh);
-  aspect-ratio: 1;
-  place-items: center;
-  justify-self: center;
-  margin-block: clamp(12px, 5vw, 52px);
-  isolation: isolate;
-}
-
-.goal-earbuds-frame {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid var(--ui-line);
-  border-radius: 50%;
-  background: var(--ui-glass);
-  box-shadow: var(--ui-shadow);
-}
-
-.goal-earbuds-ring, .goal-earbuds-halo { position: absolute; inset: -17%; z-index: -1; border-radius: 50%; pointer-events: none; }
-.goal-earbuds-ring {
-  border: 1px dashed color-mix(in srgb, var(--goal-accent) 56%, var(--ui-line-strong));
-  border-right-color: var(--ui-line);
-  animation: goal-earbuds-spin 20s linear infinite;
-}
-.goal-earbuds-halo {
-  inset: -3%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--goal-accent) 38%, transparent), transparent 70%);
-  filter: blur(22px);
-}
-.goal-earbuds-fit, .goal-earbuds-float { display: grid; width: 100%; height: 100%; place-items: center; }
-.goal-earbuds-float { animation: goal-earbuds-bob 6s ease-in-out infinite; }
-.goal-earbuds-fit img { width: 100%; height: 100%; filter: drop-shadow(0 16px 25px #0004); }
 .goal-media-emoji { font-size: clamp(52px, 11vw, 124px); line-height: 1; }
-@keyframes goal-earbuds-spin { to { rotate: 360deg; } }
-@keyframes goal-earbuds-bob { 50% { translate: 0 -2.5%; } }
 
 .goal-view-details { align-content: center; justify-items: start; gap: 9px; }
 
@@ -303,8 +264,4 @@
   .goal-artwork-photo { width: min(100%, 14rem, 34svh); }
   .goal-cutout { width: min(88%, 24rem); height: clamp(142px, 28svh, 265px); }
   .goal-view-description { font-size: 14px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .goal-earbuds-ring, .goal-earbuds-float { animation: none; }
 }

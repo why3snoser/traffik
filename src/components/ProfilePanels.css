@@ -162,3 +162,56 @@
   .profile-recent li { grid-template-columns: 29px minmax(0, 1fr) minmax(38px, max-content) minmax(0, max-content); gap: 7px; }
   .profile-recent-icon { width: 29px; height: 29px; }
 }
+
+.goal-entry { position: relative; min-width: 0; border-radius: 16px; background: var(--ui-well); }
+.goal-entry-open {
+  display: grid;
+  grid-template-columns: clamp(100px, 10vw, 148px) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 16px 20px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border-radius: inherit;
+  text-align: left;
+}
+.goal-entry-open:hover { background: var(--ui-line); }
+.goal-entry-art {
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  grid-row: 1 / 3;
+  align-self: center;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  color: var(--ui-muted);
+}
+.goal-entry-art img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: inherit; }
+.goal-entry-text { display: grid; align-content: center; gap: 4px; padding-right: 32px; overflow-wrap: anywhere; }
+.goal-entry-text strong { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; line-height: 1.25; }
+.goal-entry-progress { display: grid; gap: 8px; font-variant-numeric: tabular-nums; }
+.goal-entry-progress .profile-progress-track > span { animation: none; }
+.goal-entry-delete {
+  display: grid;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--ui-muted);
+}
+.goal-entry-delete:hover { color: rgb(var(--color-danger)); background: var(--ui-well); }
+@media (max-width: 1100px) {
+  .goal-entry-open { grid-template-columns: 72px minmax(0,1fr); gap: 12px; }
+  .goal-entry-art { grid-row: 1; }
+  .goal-entry-progress { grid-column: 1 / -1; }
+  .goal-entry-text strong { font-size: 17px; }
+}
+@media (max-width: 400px) {
+  .goal-entry-open { grid-template-columns: 56px minmax(0,1fr); padding: 12px; }
+  .goal-entry-text { padding-right: 28px; }
+  .goal-entry-delete { top: 4px; right: 4px; }
+}

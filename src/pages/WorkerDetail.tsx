@@ -21,6 +21,7 @@ export default function WorkerDetail() {
   const locale = INTL_LOCALE[useLang()]
   const profitLabels = useProfitLabels()
   const { workers, anketas, profits, deleteWorker, updateWorker, setAvatar, profile } = useStore()
+  const finishingSession = useStore(s => id ? s.workerTimers[id]?.running : false)
   const [tab, setTab] = useState<'anketas' | 'profits'>('anketas')
   const [editOpen, setEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
@@ -116,8 +117,8 @@ export default function WorkerDetail() {
           ))}
         </div>
 
-        {/* Per-worker session timer */}
-        <WorkerTimer workerId={id!} />
+        {/* Let pre-existing sessions finish without starting any new ones. */}
+        {finishingSession && <WorkerTimer workerId={worker.id} />}
 
         <button onClick={() => navigate(`/workers/${id}/profit/new`)}
           className="w-full btn-gradient rounded-2xl py-3.5 font-semibold flex items-center justify-center gap-2 mb-1 active:scale-[0.98] transition-transform">
