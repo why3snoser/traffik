@@ -83,6 +83,12 @@
 }
 
 
+@media (min-width: 821px) {
+  .goal-view-layout[data-right] { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
+  .goal-view-layout[data-right] .goal-view-media { grid-area: 1 / 2; }
+  .goal-view-layout[data-right] .goal-view-details { grid-area: 1 / 1; }
+}
+
 .goal-view-media, .goal-view-details { display: grid; min-width: 0; gap: 11px; }
 .goal-view-media .goal-choice-scroll { justify-self: center; }
 

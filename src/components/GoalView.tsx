@@ -5,7 +5,7 @@ import { playSound } from '@/lib/uiSounds'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Headphones, Heart, Laptop, Play, Smartphone, Target, X } from 'lucide-react'
 import { useStore } from '@/store'
-import { fmtUah, rubToUsd } from '@/types'
+import { fmtUsd, rubToUsd } from '@/types'
 import { useT } from '@/i18n'
 import { GoalPortrait } from '@/components/GoalPortrait'
 import { GoalWhiteHeart } from '@/components/GoalWhiteHeart'
@@ -199,6 +199,7 @@ export default function GoalView({ goalId }: { goalId: string }) {
     : current.id === 'goal-earbuds' ? current.description : variant?.description ?? current.description
   const color = variant?.color ?? current.color ?? '#777777'
   const earbuds = current.id === 'goal-earbuds'
+  const swap = earbuds && !reduced ? 'position' : false
   const thumbnails = variants.some(option => !!goalPortraitStyle(option.image) || !!option.video)
   const whiteHeart = current.id === BUSINKA_GOAL_ID
 
@@ -237,8 +238,8 @@ export default function GoalView({ goalId }: { goalId: string }) {
         </header>
 
         <div ref={scroller} className="goal-view-scroll">
-          <div className="goal-view-layout">
-            <div className="goal-view-media">
+          <div className="goal-view-layout" data-right={earbuds && variant?.id === 'right' || undefined}>
+            <motion.div className="goal-view-media" layout={swap} transition={{ layout: { duration: .42, ease: [.25, .8, .25, 1] } }}>
               {variant && (hasFinishes || (earbuds && image === '/goals/airpods-pro-pair.png')) ? (
                 <ProductGallery key={current.id} product={current.id} views={choices} selected={variant.id} />
               ) : <GoalArtwork
@@ -251,16 +252,16 @@ export default function GoalView({ goalId }: { goalId: string }) {
                 artworkId={variant ? `${current.id}:${variant.id}` : current.id}
                 reduced={reduced}
               />}
-              {variant && (
+              {variant && !earbuds && (
                 <GoalSwitcher choices={choices} selected={variant.id} label={current.title}
                   thumbnails={thumbnails} onSelect={selectView} />
               )}
-            </div>
+            </motion.div>
 
-            <motion.section key={current.id} className="goal-view-details"
+            <motion.section layout={swap} key={current.id} className="goal-view-details"
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: .29, ease: [0.2, .8, .2, 1] }}>
+              transition={{ duration: .29, ease: [0.2, .8, .2, 1], layout: { duration: .42, ease: [.25, .8, .25, 1] } }}>
               <p className="goal-view-status" data-reached={reached || undefined}>
                 <i aria-hidden="true" />{t(reached ? 'goal_status_reached' : 'goal_status_active')}
               </p>
@@ -280,9 +281,9 @@ export default function GoalView({ goalId }: { goalId: string }) {
                   <motion.span initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: percent / 100 }}
                     transition={{ duration: reduced ? 0 : .68, ease: [0.16, 1, 0.3, 1] }} />
                 </div>
-                {current.alreadyOwned && current.purchasePriceUah != null && (
+                {current.alreadyOwned && current.purchasePriceUsd != null && (
                   <dl className="goal-view-amounts goal-purchase">
-                    <div><dt>{t('goal_paid')}</dt><dd>{fmtUah(current.purchasePriceUah)}</dd></div>
+                    <div><dt>{t('goal_paid')}</dt><dd>{fmtUsd(current.purchasePriceUsd)}</dd></div>
                   </dl>
                 )}
                 {!current.alreadyOwned && <dl className="goal-view-amounts">
@@ -297,6 +298,9 @@ export default function GoalView({ goalId }: { goalId: string }) {
 
         <footer className="goal-view-footer">
           <div className="goal-view-footer-inner">
+            {earbuds && variant && (
+              <GoalSwitcher choices={choices} selected={variant.id} label={current.title} onSelect={selectView} />
+            )}
             <GoalSwitcher choices={goals.map(goal => ({
               id: goal.id, label: goal.title, name: goal.title,
             }))} selected={current.id} label={t('goals_header')} onSelect={selectGoal} icons />

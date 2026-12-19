@@ -44,6 +44,10 @@ function saveWS(d: PersistedWS) {
 
 const DEFAULT_SETTINGS = { rubToUsd: 90, usdToUah: 43.70, language: 'en' as const }
 
+// Original US launch price, Apple Newsroom, October 2019.
+const airPodsProPrice = 249
+// Freeze the purchase conversion at the rate shown in the owner's profile.
+const maxPriceUsd = (uah = 11000) => Math.round(uah / 45.02)
 const maxSilver: Goal = {
   id: 'goal-airpods-max',
   title: 'AirPods Max',
@@ -52,7 +56,7 @@ const maxSilver: Goal = {
   color: '#a4acb5',
   imageUrl: '/goals/airpods-max-silver.png',
   alreadyOwned: true,
-  purchasePriceUah: 11000,
+  purchasePriceUsd: maxPriceUsd(),
   targetAmount: 0,
   savedAmount: 0,
 }
@@ -82,11 +86,11 @@ const DEFAULT_GOALS: Goal[] = [
     id: 'goal-earbuds',
     title: 'AirPods Pro',
     emoji: '🎧',
-    targetAmount: 300,
+    targetAmount: airPodsProPrice,
     savedAmount: 0,
     color: '#22d3a5',
     imageUrl: '/goals/airpods-pro-pair.png',
-    description: 'AirPods Pro · Spatial Audio · Active Noise Cancellation',
+    description: 'AirPods Pro · 1st generation',
     variants: [
       {
         id: 'left',
@@ -447,9 +451,19 @@ export const useStore = create<AppState>()((set, get) => ({
           description: oldMac || goal.description === 'iPhone 17 Pro Max · 256GB' ? product.description : goal.description,
         }
       })
-      profile.goals = profile.goals.map(goal => goal.id === maxSilver.id && goal.purchasePriceUah == null
-        ? { ...goal, purchasePriceUah: maxSilver.purchasePriceUah }
-        : goal)
+      profile.goals = profile.goals.map(goal => {
+        if (goal.id === maxSilver.id && goal.purchasePriceUsd == null) {
+          return { ...goal, purchasePriceUsd: maxPriceUsd(goal.purchasePriceUah) }
+        }
+        if (goal.id === 'goal-earbuds' && goal.targetAmount === 300) {
+          return {
+            ...goal, targetAmount: airPodsProPrice,
+            description: goal.description === 'AirPods Pro · Spatial Audio · Active Noise Cancellation'
+              ? 'AirPods Pro · 1st generation' : goal.description,
+          }
+        }
+        return goal
+      })
       if (!profile.settings.airPodsMaxAdded) {
         if (!profile.goals.some(goal => goal.id === maxSilver.id || /airpods (pro )?max/i.test(goal.title))) {
           const index = profile.goals.findIndex(goal => goal.id === 'goal-earbuds')
